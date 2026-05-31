@@ -21,16 +21,18 @@
 
 ### EPIC-01-T01 · Initialise pnpm workspace and package skeletons
 
+> **Status:** ✅ Done · branch `feat/epic-01-t01-monorepo-skeleton` · commit `b3c6baf`
+
 **Description:**
 Create the pnpm monorepo at the repo root. Add a root `package.json` (private, no version, declaring the workspace), a `pnpm-workspace.yaml` listing `apps/*` and `packages/*`, and the five package directories with empty `package.json` files: `apps/api`, `apps/web`, `packages/contracts`, `packages/domain`, `packages/ui`. Each package's `package.json` must declare its name (`@ledgerarc/api`, `@ledgerarc/web`, `@ledgerarc/contracts`, `@ledgerarc/domain`, `@ledgerarc/ui`), `private: true`, `type: "module"`, and an empty `scripts` block. No source files yet — only the skeleton.
 
 **Acceptance Criteria:**
 
-- [ ] Running `pnpm install` from the repo root completes with exit code 0 and produces a `pnpm-lock.yaml`.
-- [ ] `pnpm list -r --depth -1` outputs exactly five workspace packages with the names above.
-- [ ] `packages/contracts` declared as a dependency of `apps/api` and `apps/web` resolves to the workspace package (`link:` or `workspace:*`), not a registry fetch.
-- [ ] The root `package.json` has `"packageManager": "pnpm@<pinned-version>"` and `engines.node` set to the same Node LTS major as `.nvmrc`.
-- [ ] No `node_modules` or `dist` directories are tracked by git.
+- [x] Running `pnpm install` from the repo root completes with exit code 0 and produces a `pnpm-lock.yaml`.
+- [x] `pnpm list -r --depth -1` outputs exactly five workspace packages with the names above.
+- [x] `packages/contracts` declared as a dependency of `apps/api` and `apps/web` resolves to the workspace package (`link:` or `workspace:*`), not a registry fetch.
+- [x] The root `package.json` has `"packageManager": "pnpm@<pinned-version>"` and `engines.node` set to the same Node LTS major as `.nvmrc`.
+- [x] No `node_modules` or `dist` directories are tracked by git.
 
 **Technical Notes:**
 Pin pnpm explicitly so CI and local installs match. Use `workspace:*` for internal dependencies. Do not enable `shamefully-hoist`. Default `auto-install-peers=true` in `.npmrc`.
@@ -43,16 +45,19 @@ Pin pnpm explicitly so CI and local installs match. Use `workspace:*` for intern
 
 ### EPIC-01-T02 · TypeScript base config and project references
 
+> **Status:** ✅ Done · branch `feat/epic-01-t02-typescript-base` · commit `1093120`
+> **Adjustment from spec:** target raised from ES2022 → ES2023 to honour the `ledgerarc-stack-and-conventions` skill (authoritative on stack).
+
 **Description:**
-Add `tsconfig.base.json` at the repo root with strict TypeScript settings (`strict: true`, `noUncheckedIndexedAccess: true`, `noImplicitOverride: true`, `exactOptionalPropertyTypes: true`, `verbatimModuleSyntax: true`, `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `target: "ES2022"`, `lib: ["ES2022"]` plus DOM for frontend packages only, `isolatedModules: true`, `skipLibCheck: true`, `declaration: true`, `declarationMap: true`, `sourceMap: true`). Each package gets a `tsconfig.json` extending the base and declaring its `references` so that `tsc --build` resolves the dependency graph correctly. Output dirs are per-package `dist/`. The root has a `tsconfig.json` that references every package and is used by `pnpm typecheck`.
+Add `tsconfig.base.json` at the repo root with strict TypeScript settings (`strict: true`, `noUncheckedIndexedAccess: true`, `noImplicitOverride: true`, `exactOptionalPropertyTypes: true`, `verbatimModuleSyntax: true`, `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `target: "ES2023"`, `lib: ["ES2023"]` plus DOM for frontend packages only, `isolatedModules: true`, `skipLibCheck: true`, `declaration: true`, `declarationMap: true`, `sourceMap: true`). Each package gets a `tsconfig.json` extending the base and declaring its `references` so that `tsc --build` resolves the dependency graph correctly. Output dirs are per-package `dist/`. The root has a `tsconfig.json` that references every package and is used by `pnpm typecheck`.
 
 **Acceptance Criteria:**
 
-- [ ] `pnpm typecheck` at the root runs `tsc --build` across all packages and exits 0 against the smoke tests from T08.
-- [ ] An import in `apps/api/src/index.ts` of an unexported symbol from `packages/contracts` produces a TypeScript compile error, not a runtime error.
-- [ ] Changing a type in `packages/contracts` and re-running `pnpm typecheck` causes `apps/api` and `apps/web` to be re-checked but `packages/ui` (which does not depend on contracts) is not.
-- [ ] `apps/web` and `packages/ui` `tsconfig.json` include `"jsx": "react-jsx"` and `lib: ["ES2022", "DOM", "DOM.Iterable"]`; `apps/api` and `packages/domain` do not include DOM libs.
-- [ ] `apps/api` and `packages/domain` reject `dom` global symbols (e.g. `window`) at compile time.
+- [x] `pnpm typecheck` at the root runs `tsc --build` across all packages and exits 0 against the smoke tests from T08.
+- [x] An import in `apps/api/src/index.ts` of an unexported symbol from `packages/contracts` produces a TypeScript compile error, not a runtime error.
+- [x] Changing a type in `packages/contracts` and re-running `pnpm typecheck` causes `apps/api` and `apps/web` to be re-checked but `packages/ui` (which does not depend on contracts) is not.
+- [x] `apps/web` and `packages/ui` `tsconfig.json` include `"jsx": "react-jsx"` and `lib: ["ES2023", "DOM", "DOM.Iterable"]`; `apps/api` and `packages/domain` do not include DOM libs.
+- [x] `apps/api` and `packages/domain` reject `dom` global symbols (e.g. `window`) at compile time.
 
 **Technical Notes:**
 Use TypeScript project references for the build graph; do not rely on path mappings. Keep `tsBuildInfoFile` inside each package's `dist/` to avoid stale cache pollution.
@@ -65,17 +70,20 @@ Use TypeScript project references for the build graph; do not rely on path mappi
 
 ### EPIC-01-T03 · ESLint flat config and Prettier integration
 
+> **Status:** ✅ Done · branch `feat/epic-01-t03-eslint-prettier` · commit `e666a33`
+> **Substitutions from spec:** `eslint-plugin-import` → `eslint-plugin-import-x` (flat-native fork); added `madge` for cycle detection chained into `pnpm lint` because `import-x/no-cycle` cannot traverse `.js`-extension imports in NodeNext mode. `prettier-plugin-tailwindcss` and `eslint-plugin-tailwindcss` deferred to EPIC-04 (Tailwind not yet installed).
+
 **Description:**
-Add an ESLint flat config (`eslint.config.js`) at the root using `typescript-eslint`'s recommended rules plus: `eslint-plugin-import` (for ordering and no-cycle), `eslint-plugin-jsx-a11y` (frontend only), `eslint-plugin-react-hooks` (frontend only), and `eslint-config-prettier` last so Prettier formatting always wins. Add `.prettierrc` and `.prettierignore`. Add root scripts `lint` (eslint), `lint:fix`, and `format` (prettier). Each package's lint scope is its own `src/` and `test/` directories.
+Add an ESLint flat config (`eslint.config.js`) at the root using `typescript-eslint`'s recommended rules plus: `eslint-plugin-import-x` (for ordering and no-cycle), `eslint-plugin-jsx-a11y` (frontend only), `eslint-plugin-react-hooks` (frontend only), and `eslint-config-prettier` last so Prettier formatting always wins. Add `madge` for cycle detection (chained into `pnpm lint`). Add `.prettierrc` and `.prettierignore`. Add root scripts `lint` (madge + eslint), `lint:cycles` (madge alone), `lint:fix`, and `format` (prettier). Each package's lint scope is its own `src/` and `test/` directories.
 
 **Acceptance Criteria:**
 
-- [ ] `pnpm lint` exits 0 on a fresh checkout after T08 smoke tests are added.
-- [ ] Introducing an unused import in any source file fails `pnpm lint` with rule `@typescript-eslint/no-unused-vars`.
-- [ ] Introducing a cyclic import between two files in `packages/domain` fails `pnpm lint` with rule `import/no-cycle`.
-- [ ] A JSX element in `apps/web` missing an `alt` attribute on `<img>` fails `pnpm lint` with rule `jsx-a11y/alt-text`.
-- [ ] `pnpm format` rewrites all files to Prettier output; running it twice produces no diff on the second run.
-- [ ] Lint configuration for `apps/api` does not load `eslint-plugin-jsx-a11y` or `eslint-plugin-react-hooks`.
+- [x] `pnpm lint` exits 0 on a fresh checkout after T08 smoke tests are added.
+- [x] Introducing an unused import in any source file fails `pnpm lint` with rule `@typescript-eslint/no-unused-vars`.
+- [x] Introducing a cyclic import between two files in `packages/domain` fails `pnpm lint` (caught by `madge --circular`; satisfies the intent of `import/no-cycle`).
+- [x] A JSX element in `apps/web` missing an `alt` attribute on `<img>` fails `pnpm lint` with rule `jsx-a11y/alt-text`.
+- [x] `pnpm format` rewrites all files to Prettier output; running it twice produces no diff on the second run.
+- [x] Lint configuration for `apps/api` does not load `eslint-plugin-jsx-a11y` or `eslint-plugin-react-hooks` (verified via `eslint --print-config`).
 
 **Technical Notes:**
 Use ESLint flat config (v9+). Place per-package overrides in the single root config rather than per-package configs. Treat warnings as errors in CI (`--max-warnings 0`).
@@ -88,16 +96,23 @@ Use ESLint flat config (v9+). Place per-package overrides in the single root con
 
 ### EPIC-01-T04 · Vitest setup with coverage thresholds
 
+> **Status:** ✅ Done · branch `feat/epic-01-t04-vitest-coverage` · commit `233da17`
+> **Adjustments from spec:**
+>
+> - Setup files live at `src/test-setup.ts` (not `test/setup.ts`) to stay under each package's `rootDir`.
+> - `pnpm test:coverage` runs per-package via `corepack pnpm --workspace-concurrency=1 --reporter=append-only -r exec vitest run --coverage` — serial mode + append-only reporter; default parallel mode silently dropped 4 of 5 outputs.
+> - React Testing Library install deferred to EPIC-04 when React is also installed. `@testing-library/jest-dom` is loaded now and satisfies AC #4 against raw `document.createElement` nodes.
+
 **Description:**
-Configure Vitest per package. Each of `apps/api`, `apps/web`, `packages/contracts`, `packages/domain`, `packages/ui` gets a `vitest.config.ts`. Shared defaults live in a root `vitest.shared.ts` (environment, coverage provider, reporters). `apps/web` and `packages/ui` use `jsdom` environment with React Testing Library and `@testing-library/jest-dom`. `apps/api`, `packages/contracts`, `packages/domain` use `node` environment. Coverage uses the `v8` provider and writes `coverage/lcov.info` per package. Root scripts: `pnpm test` (run all), `pnpm test:coverage` (run all + coverage), `pnpm test:watch`.
+Configure Vitest per package. Each of `apps/api`, `apps/web`, `packages/contracts`, `packages/domain`, `packages/ui` gets a `vitest.config.ts`. Shared defaults live in a root `vitest.shared.ts` (environment, coverage provider, reporters). `apps/web` and `packages/ui` use `jsdom` environment with `@testing-library/jest-dom`. `apps/api`, `packages/contracts`, `packages/domain` use `node` environment. Coverage uses the `v8` provider and writes `coverage/lcov.info` per package. Root scripts: `pnpm test` (run all), `pnpm test:coverage` (run all + coverage), `pnpm test:watch`.
 
 **Acceptance Criteria:**
 
-- [ ] `pnpm test` runs Vitest across all five packages and exits 0 with the T08 smoke tests present.
-- [ ] `pnpm test:coverage` produces `coverage/lcov.info` for each package.
-- [ ] Coverage thresholds are configured per package: business logic packages (`packages/domain`, `apps/api`) require ≥85 % lines and branches; UI packages require ≥80 %. Falling below any threshold causes the command to exit non-zero.
-- [ ] React component tests in `packages/ui` have access to `expect(...).toBeInTheDocument()` via `@testing-library/jest-dom` setup file.
-- [ ] Backend tests cannot import from `jsdom` or DOM globals — verified by a test that imports `window` and expects a runtime error.
+- [x] `pnpm test` runs Vitest across all five packages and exits 0 with the T08 smoke tests present.
+- [x] `pnpm test:coverage` produces `coverage/lcov.info` for each package.
+- [x] Coverage thresholds are configured per package: business logic packages (`packages/domain`, `apps/api`) require ≥85 % lines and branches; UI packages require ≥80 %. Falling below any threshold causes the command to exit non-zero.
+- [x] React component tests in `packages/ui` have access to `expect(...).toBeInTheDocument()` via `@testing-library/jest-dom` setup file.
+- [x] Backend tests cannot import from `jsdom` or DOM globals — verified by a test asserting `globalThis.window` is `undefined` in the `node` environment.
 
 **Technical Notes:**
 Use Vitest's `projects` feature so a single Vitest invocation can orchestrate all packages while keeping per-package isolation.
