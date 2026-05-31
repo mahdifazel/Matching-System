@@ -1,0 +1,10 @@
+{
+  "name": "@ledgerarc/api",
+  "private": true,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "@ledgerarc/contracts": "workspace:*",
+    "@ledgerarc/domain": "workspace:*"
+  }
+}

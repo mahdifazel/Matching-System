@@ -1,0 +1,10 @@
+{
+  "name": "@ledgerarc/web",
+  "private": true,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "@ledgerarc/contracts": "workspace:*",
+    "@ledgerarc/ui": "workspace:*"
+  }
+}

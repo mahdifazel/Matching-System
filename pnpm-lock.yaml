@@ -1,0 +1,37 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .: {}
+
+  apps/api:
+    dependencies:
+      '@ledgerarc/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ledgerarc/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
+  apps/web:
+    dependencies:
+      '@ledgerarc/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ledgerarc/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+
+  packages/contracts: {}
+
+  packages/domain:
+    dependencies:
+      '@ledgerarc/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/ui: {}

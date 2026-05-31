@@ -1,0 +1,9 @@
+{
+  "name": "ledgerarc",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": "^22.11.0"
+  },
+  "scripts": {}
+}
