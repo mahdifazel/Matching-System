@@ -2,7 +2,11 @@
   "name": "@ledgerarc/web",
   "private": true,
   "type": "module",
-  "scripts": {},
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest"
+  },
   "dependencies": {
     "@ledgerarc/contracts": "workspace:*",
     "@ledgerarc/ui": "workspace:*"

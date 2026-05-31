@@ -146,7 +146,7 @@ export default tseslint.config(
   },
 
   {
-    files: ["eslint.config.js", "*.config.{js,ts,mjs,cjs}"],
+    files: ["**/*.config.{js,ts,mjs,cjs}", "vitest.shared.ts"],
     languageOptions: {
       parserOptions: {
         projectService: false,
