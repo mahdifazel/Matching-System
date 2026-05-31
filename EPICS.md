@@ -5,6 +5,7 @@ This document lists every EPIC required to take LedgerArc from an empty reposito
 EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depends on has shipped its full **Deliverables** list. Each deliverable below is a concrete, testable artefact — something a reviewer can point to and confirm exists.
 
 **Definition of Done (applies to every EPIC):**
+
 - All deliverables exist and are merged to `main`.
 - Coverage thresholds met per Section 3 of `CLAUDE.md`.
 - `/review`, `/simplify`, `/security-review` all pass with zero critical issues.
@@ -20,6 +21,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** none.
 
 **Deliverables:**
+
 - `pnpm` workspace at the repo root with packages: `apps/api`, `apps/web`, `packages/contracts`, `packages/domain`, `packages/ui`.
 - Root `tsconfig.base.json` and per-package `tsconfig.json` extending it, with strict mode, `noUncheckedIndexedAccess`, and project references wired so cross-package imports type-check.
 - ESLint flat config at the root with `typescript-eslint`, `eslint-plugin-import`, `eslint-plugin-jsx-a11y`, `eslint-plugin-react-hooks`, and Prettier integration — `pnpm lint` runs across all packages.
@@ -40,6 +42,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-01.
 
 **Deliverables:**
+
 - `LoanCaseSchema` Zod object covering: loan details (amount in integer minor units, currency, term months, purpose, loan type), borrower (entity type, country of incorporation, credit history flags), security (asset type, valuation in minor units, LTV), exit strategy, documents (typed enum + presence flags), consent record (timestamp + version).
 - `LenderProductSchema` Zod object covering: product identity, lender org reference, criteria (loan size band, term band, LTV cap, loan types accepted, regions, borrower types, exclusions), pricing (rate range, fees), versioned criteria pointer.
 - `LoanStatus` enum: `draft`, `matching`, `shared`, `terms_received`, `completed`, `withdrawn` — exported as both Zod enum and TypeScript union.
@@ -62,6 +65,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-01, EPIC-02.
 
 **Deliverables:**
+
 - `apps/api/src/` folder structure following hexagonal layering: `modules/<name>/{domain,application,infrastructure,interface}`, `composition/` (root wiring), `framework/` (HTTP adapter), `shared/` (cross-cutting utilities).
 - Fastify HTTP server bootstrapped in `apps/api/src/framework/server.ts` with: structured JSON logging (`pino`), request id middleware, correlation id propagation, error envelope handler.
 - Prisma schema (`apps/api/prisma/schema.prisma`) containing tables: `organisations`, `users`, `user_roles`, `loan_cases`, `loan_case_documents`, `loan_case_consents`, `lender_products`, `lender_product_criteria_versions`, `match_runs`, `match_results`, `commission_ledger`, `audit_events`, `analytics_events`, `algorithm_versions`, `scoring_weight_versions`, `eligibility_rule_versions`, `ingestion_imports`, `ingestion_errors`.
@@ -82,6 +86,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-01.
 
 **Deliverables:**
+
 - `packages/ui/src/tokens/` exporting CSS custom properties for colour, typography, spacing, radius, shadow, motion — wired into Tailwind v4 via `@theme` directive.
 - Light theme and dark theme variants (dark theme used only by Admin Analytics Dashboard per design system).
 - `tailwind.config` (or v4 `@theme`) referencing tokens — no raw hex, no raw pixel values usable in component code.
@@ -101,6 +106,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-03.
 
 **Deliverables:**
+
 - Identity provider integration (OIDC via Auth0 or self-hosted Keycloak — choice documented in ADR) issuing access tokens with claims: `sub`, `org_id`, `roles[]`, `subscription_tier`.
 - Fastify JWT verification plugin validating token signature, expiry, audience, issuer; rejecting unauthenticated requests on every route except `/healthz`, `/readyz`, and `/v1/public/*`.
 - Role model with roles: `broker`, `lender_user`, `lender_admin`, `platform_admin`, `auditor`. Encoded in DB table `user_roles`.
@@ -122,6 +128,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-05.
 
 **Deliverables:**
+
 - `organisations` module exposing CRUD endpoints under `/v1/organisations`: list (with cursor pagination), get by id, create, update, suspend, reinstate.
 - Organisation fields: name, type (`broker` | `lender` | `platform`), verification status (`pending` | `verified` | `rejected`), channel (`api` | `portal` | `csv` | `public_form` | `connector`), subscription tier, commercial route, agreement reference id, status.
 - `users` module exposing CRUD under `/v1/users` scoped to caller's org unless caller is `platform_admin`.
@@ -140,6 +147,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-04, EPIC-06.
 
 **Deliverables:**
+
 - `loan_cases` module exposing endpoints under `/v1/loan-cases`: list (broker sees own org, admin sees all), get, create (draft), update, submit-to-matching, withdraw.
 - Loan case state machine: `draft → matching → shared → terms_received → completed`; `withdrawn` reachable from any non-terminal state. Transitions validated server-side; illegal transitions return 409.
 - Document attachment endpoints `POST /v1/loan-cases/:id/documents` with virus scan stub, mime-type whitelist (`pdf`, `xlsx`, `docx`, `png`, `jpg`), size cap.
@@ -159,6 +167,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-04, EPIC-06.
 
 **Deliverables:**
+
 - `lender_products` module exposing endpoints under `/v1/lender-products`: list (scoped by org unless admin), get, create, update (creates new criteria version), archive, set-appetite.
 - Criteria stored in `lender_product_criteria_versions` — every edit appends a new row; matching always reads the version active at the time of the match run.
 - Appetite toggle endpoint `POST /v1/lender-products/:id/appetite` storing `on` / `off` with reason and audit event.
@@ -176,6 +185,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-07, EPIC-08.
 
 **Deliverables:**
+
 - Channel adapters under `apps/api/src/modules/ingestion/adapters/`: `api`, `portal`, `csv`, `excel`, `public_form`, `connector` — each exposes `parse(payload) → CanonicalIntake` with channel-specific quirks isolated.
 - Mapping template store: `ingestion_mapping_templates` table holding per-source column-mapping JSON; templates are versioned.
 - CSV/Excel import endpoint `POST /v1/ingestion/imports` accepting multipart upload, returning an `import_id`. Asynchronous processor validates each row against `packages/contracts`, writes accepted rows to canonical tables, writes rejections to `ingestion_errors` with row number and structured reason.
@@ -194,6 +204,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-02, EPIC-07, EPIC-08.
 
 **Deliverables:**
+
 - `packages/domain/src/eligibility/` containing a pure function `evaluateEligibility(loanCase, productWithCriteriaVersion, rules) → EligibilityResult` with no I/O.
 - Hard eligibility rules implemented as composable predicates: loan size in range, term in range, LTV ≤ cap, loan type accepted, region accepted, borrower type accepted, exclusions not triggered, product status active, appetite on.
 - `EligibilityResult` shape: `{ pass: boolean, reasons: EligibilityRejection[] }` where each rejection is `{ code, dimension, expected, actual, message }` — codes are an enum used by the UI's `EligibilityRejectionChip`.
@@ -212,6 +223,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-10.
 
 **Deliverables:**
+
 - `packages/domain/src/scoring/` with four pure functions: `baseSuitability(loanCase, product)`, `lenderQuality(lenderStats)`, `brokerQuality(brokerStats)`, `commercialWeight(subscriptionTier, route)` — each returns `{ score: number, components: ScoreComponent[] }`.
 - Weight registry table `scoring_weight_versions` — every score function takes a weight-version id and loads weights deterministically; weights are JSON `{ dimension → weight (0..1) }` summing to 1 within a layer.
 - `ScoreComponent` shape: `{ dimension, raw, weight, weighted, explanation }`.
@@ -230,6 +242,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-11.
 
 **Deliverables:**
+
 - `packages/domain/src/ranking/` exposing `rankResults(scoredResults, finalWeights) → RankedResult[]` — pure, deterministic, returns stable order on ties (deterministic tiebreak by product id).
 - Final score formula documented in the file's header comment with weight version reference.
 - `RankedResult` shape: `{ productId, rank, finalScore, scoreBreakdown, explanationForBroker, explanationForLender }` — two explanations because audience differs.
@@ -247,6 +260,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-06, EPIC-07, EPIC-12.
 
 **Deliverables:**
+
 - `packages/domain/src/access/` exposing `evaluateAccess(lenderUser, lenderOrg, loanCase, matchResult) → AccessDecision` — pure function returning `{ outcome: 'full' | 'teaser' | 'denied', reason, route }`.
 - Teaser projection function `projectTeaser(loanCase) → LoanTeaser` stripping PII, replacing identifiers with banded values (loan size band, region band), keeping only what the freemium tier is permitted to see.
 - Static analysis or runtime assertion in tests confirming `LoanTeaser` type contains no field marked `sensitive` in `packages/contracts`.
@@ -265,6 +279,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-12, EPIC-13.
 
 **Deliverables:**
+
 - `packages/domain/src/commission/` exposing `calculateCommission({ grossMinorUnits, subscriptionTier }) → { rateBps, commissionMinorUnits }` using `Math.floor((gross * rateBps) / 10_000)` — integer-only.
 - `subscriptionTier ∈ {tier_1, tier_2, tier_3}` → 15 bps; `external` → 25 bps; `free` → throws `IneligibleForCommissionError`; matched cases without subscription → throws.
 - Commission triggered only by `RecordLoanCompletionUseCase` which requires a `completion_evidence_id` referring to a verified completion record (signed lender statement + dated proof); any other status transition path that lands in `completed` is rejected.
@@ -283,6 +298,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-12, EPIC-13, EPIC-14.
 
 **Deliverables:**
+
 - `audit_events` table append-only (DB rule blocks UPDATE/DELETE), columns: `id`, `event_type`, `actor_id`, `actor_org_id`, `subject_type`, `subject_id`, `algorithm_version`, `reason_payload jsonb`, `correlation_id`, `created_at`.
 - `analytics_events` table append-only with a typed event taxonomy: `match_run_completed`, `lender_response_recorded`, `terms_issued`, `terms_accepted`, `loan_completed`, `product_paused`, `product_resumed`, `demand_received`, `lost_opportunity` — each with a documented payload schema in `packages/contracts`.
 - Audit recorder `AuditRecorder.record(event)` — used by every engine and resource module; transactional with the originating write.
@@ -301,6 +317,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-04.
 
 **Deliverables:**
+
 - Platform components in `packages/ui/src/platform/`: `LoanStatusBadge`, `SubscriptionTierBadge`, `ScoreBar` (with mandatory plain-English explanation), `FreemiumTeaserCard`, `DataCompletenessMeter`, `CommissionLedgerRow`, `EligibilityRejectionChip` — each with story, accessibility test, and unit tests.
 - `AppShell` with TopNav + Sidebar variants per portal (`broker`, `lender`, `admin`), page header, breadcrumb, content grid.
 - Standard screen templates: `ListScreen`, `DetailScreen`, `WizardScreen`, `DashboardScreen` — used by all subsequent feature screens.
@@ -318,6 +335,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-07, EPIC-12, EPIC-16.
 
 **Deliverables:**
+
 - Broker Loan Intake Wizard (already delivered in EPIC-07) wired into the AppShell with WizardScreen template.
 - Broker Loan Dashboard (already delivered in EPIC-07) wired into the AppShell with DashboardScreen template.
 - Broker Match Results screen (`apps/web/src/portals/broker/match-results/`) — ranked products from EPIC-12, `ScoreBar` per row, `EligibilityRejectionChip` for excluded products with a toggle to show/hide them, compare drawer, request-terms CTA writing back via API.
@@ -335,6 +353,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-08, EPIC-13, EPIC-16.
 
 **Deliverables:**
+
 - Lender Dashboard (`apps/web/src/portals/lender/dashboard/`) — matched opportunities (full or teaser depending on tier), product health metrics, conversion metrics.
 - Lender Product Criteria Editor (already delivered in EPIC-08) wired into the AppShell.
 - Lender Matched Case View (full-access detail) screen — loan summary, documents, broker details, risk flags, accept/decline/request-info actions.
@@ -352,6 +371,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-06, EPIC-11, EPIC-14, EPIC-15, EPIC-16.
 
 **Deliverables:**
+
 - Admin Source Management screen (already delivered in EPIC-06) wired into the AppShell.
 - Admin Rule & Score Management screen (`apps/web/src/portals/admin/scoring/`) — manage scoring weights and eligibility rules (weights, thresholds, test mode against historical fixtures, publish, rollback). Publish triggers a new `scoring_weight_versions` or `eligibility_rule_versions` row; nothing in production reads draft weights.
 - Admin Commission Management screen (already delivered in EPIC-14) wired into the AppShell.
@@ -368,6 +388,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** EPIC-11, EPIC-15.
 
 **Deliverables:**
+
 - Feature store schema and ingestion job populating per-loan, per-lender, per-broker feature vectors from `analytics_events`.
 - Model registry table `model_versions` with `id`, `name`, `version`, `trained_at`, `metrics jsonb`, `status` (`shadow` | `active` | `retired`).
 - Inference service `MLInferenceService.predict(modelName, features) → { value, explanation, modelVersion }` calling the model behind a feature flag; shadow-mode predictions are logged but not used for ranking.
@@ -385,6 +406,7 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 **Depends on:** all prior EPICs.
 
 **Deliverables:**
+
 - Structured JSON logging across `apps/api` with correlation id propagation; one log line per request including method, path, status, duration, user id, org id.
 - Prometheus metrics endpoint `/metrics` exposing request count/duration histograms, DB query duration, ingestion errors counter, commission ledger writes counter, match-run duration histogram.
 - OpenTelemetry tracing on every Fastify route and Prisma query; traces exported to the configured OTLP endpoint.

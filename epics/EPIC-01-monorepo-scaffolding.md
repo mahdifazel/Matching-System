@@ -5,6 +5,7 @@
 **Depends on:** none.
 
 **Deliverables:**
+
 - `pnpm` workspace at the repo root with packages: `apps/api`, `apps/web`, `packages/contracts`, `packages/domain`, `packages/ui`.
 - Root `tsconfig.base.json` and per-package `tsconfig.json` extending it, with strict mode and project references.
 - ESLint flat config + Prettier integration — `pnpm lint` and `pnpm format` cover all packages.
@@ -24,6 +25,7 @@
 Create the pnpm monorepo at the repo root. Add a root `package.json` (private, no version, declaring the workspace), a `pnpm-workspace.yaml` listing `apps/*` and `packages/*`, and the five package directories with empty `package.json` files: `apps/api`, `apps/web`, `packages/contracts`, `packages/domain`, `packages/ui`. Each package's `package.json` must declare its name (`@ledgerarc/api`, `@ledgerarc/web`, `@ledgerarc/contracts`, `@ledgerarc/domain`, `@ledgerarc/ui`), `private: true`, `type: "module"`, and an empty `scripts` block. No source files yet — only the skeleton.
 
 **Acceptance Criteria:**
+
 - [ ] Running `pnpm install` from the repo root completes with exit code 0 and produces a `pnpm-lock.yaml`.
 - [ ] `pnpm list -r --depth -1` outputs exactly five workspace packages with the names above.
 - [ ] `packages/contracts` declared as a dependency of `apps/api` and `apps/web` resolves to the workspace package (`link:` or `workspace:*`), not a registry fetch.
@@ -45,6 +47,7 @@ Pin pnpm explicitly so CI and local installs match. Use `workspace:*` for intern
 Add `tsconfig.base.json` at the repo root with strict TypeScript settings (`strict: true`, `noUncheckedIndexedAccess: true`, `noImplicitOverride: true`, `exactOptionalPropertyTypes: true`, `verbatimModuleSyntax: true`, `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `target: "ES2022"`, `lib: ["ES2022"]` plus DOM for frontend packages only, `isolatedModules: true`, `skipLibCheck: true`, `declaration: true`, `declarationMap: true`, `sourceMap: true`). Each package gets a `tsconfig.json` extending the base and declaring its `references` so that `tsc --build` resolves the dependency graph correctly. Output dirs are per-package `dist/`. The root has a `tsconfig.json` that references every package and is used by `pnpm typecheck`.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm typecheck` at the root runs `tsc --build` across all packages and exits 0 against the smoke tests from T08.
 - [ ] An import in `apps/api/src/index.ts` of an unexported symbol from `packages/contracts` produces a TypeScript compile error, not a runtime error.
 - [ ] Changing a type in `packages/contracts` and re-running `pnpm typecheck` causes `apps/api` and `apps/web` to be re-checked but `packages/ui` (which does not depend on contracts) is not.
@@ -66,6 +69,7 @@ Use TypeScript project references for the build graph; do not rely on path mappi
 Add an ESLint flat config (`eslint.config.js`) at the root using `typescript-eslint`'s recommended rules plus: `eslint-plugin-import` (for ordering and no-cycle), `eslint-plugin-jsx-a11y` (frontend only), `eslint-plugin-react-hooks` (frontend only), and `eslint-config-prettier` last so Prettier formatting always wins. Add `.prettierrc` and `.prettierignore`. Add root scripts `lint` (eslint), `lint:fix`, and `format` (prettier). Each package's lint scope is its own `src/` and `test/` directories.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm lint` exits 0 on a fresh checkout after T08 smoke tests are added.
 - [ ] Introducing an unused import in any source file fails `pnpm lint` with rule `@typescript-eslint/no-unused-vars`.
 - [ ] Introducing a cyclic import between two files in `packages/domain` fails `pnpm lint` with rule `import/no-cycle`.
@@ -88,6 +92,7 @@ Use ESLint flat config (v9+). Place per-package overrides in the single root con
 Configure Vitest per package. Each of `apps/api`, `apps/web`, `packages/contracts`, `packages/domain`, `packages/ui` gets a `vitest.config.ts`. Shared defaults live in a root `vitest.shared.ts` (environment, coverage provider, reporters). `apps/web` and `packages/ui` use `jsdom` environment with React Testing Library and `@testing-library/jest-dom`. `apps/api`, `packages/contracts`, `packages/domain` use `node` environment. Coverage uses the `v8` provider and writes `coverage/lcov.info` per package. Root scripts: `pnpm test` (run all), `pnpm test:coverage` (run all + coverage), `pnpm test:watch`.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm test` runs Vitest across all five packages and exits 0 with the T08 smoke tests present.
 - [ ] `pnpm test:coverage` produces `coverage/lcov.info` for each package.
 - [ ] Coverage thresholds are configured per package: business logic packages (`packages/domain`, `apps/api`) require ≥85 % lines and branches; UI packages require ≥80 %. Falling below any threshold causes the command to exit non-zero.
@@ -109,6 +114,7 @@ Use Vitest's `projects` feature so a single Vitest invocation can orchestrate al
 Install `husky` and `lint-staged`. The pre-commit hook runs `lint-staged`, which: (a) runs `eslint --fix --max-warnings 0` on staged `*.ts`/`*.tsx` files, (b) runs `prettier --write` on staged `*.{ts,tsx,md,json,yaml,yml}` files, (c) runs `pnpm vitest related --run` on staged files in test-aware packages. The commit-msg hook validates the message against the format in `CLAUDE.md` Section 4 using `commitlint` with `@commitlint/config-conventional` plus a custom rule restricting `type` to the nine allowed values.
 
 **Acceptance Criteria:**
+
 - [ ] Attempting `git commit -m "broke this rule"` fails because the message does not match the `<type>(<scope>): <summary>` format.
 - [ ] Attempting `git commit -m "wip(api): random thing"` fails because `wip` is not in the allowed type list.
 - [ ] Committing a `.ts` file with an unused import auto-fixes it via lint-staged; if the fix would still leave a lint error, the commit is rejected.
@@ -130,6 +136,7 @@ Configure `commitlint` via `commitlint.config.cjs` at the repo root. Use `husky 
 Add `.github/workflows/ci.yml` running on every pull request and push to `main`. Jobs: (1) `install` — checkout, set up Node from `.nvmrc`, set up pnpm, restore pnpm cache, run `pnpm install --frozen-lockfile`; (2) `lint`, `typecheck`, `test:coverage` — each runs in parallel after install completes, on Ubuntu latest. Coverage artefacts are uploaded; coverage summary is posted as a PR comment. A `required-checks` summary job depends on all three and is the only check marked required in branch protection.
 
 **Acceptance Criteria:**
+
 - [ ] Opening a PR triggers the workflow and shows lint, typecheck, test jobs in the PR Checks tab.
 - [ ] A PR that introduces a lint error blocks merge — the `required-checks` job reports failure.
 - [ ] A PR that drops coverage below the threshold blocks merge.
@@ -151,6 +158,7 @@ Use `pnpm/action-setup` with the version pinned to match `packageManager`. Use `
 Add a `.gitignore` covering Node, pnpm, IDE, OS, and build artefacts (`node_modules`, `dist`, `.turbo`, `.next`, `coverage`, `.env*` except `.env.example`, `*.log`, `.DS_Store`, `.idea`, `.vscode/*` except shared settings). Add `.editorconfig` setting LF line endings, UTF-8 encoding, 2-space indent, trim trailing whitespace, final newline. Add `.nvmrc` pinning Node LTS. Add a root `README.md` with: project name, one-paragraph description, prerequisites, single-command bootstrap (`pnpm install && pnpm dev`), how to run tests, how to run lint, link to `CLAUDE.md`, link to `EPICS.md`, link to `epics/` folder.
 
 **Acceptance Criteria:**
+
 - [ ] `.gitignore` prevents `node_modules`, `dist`, `.env`, `coverage`, and `.DS_Store` from being tracked; verified by `git status` showing them as ignored after a fresh build.
 - [ ] `.gitignore` permits `.env.example` to be tracked.
 - [ ] `nvm use` in the repo root selects the version declared in `.nvmrc` without error.
@@ -172,6 +180,7 @@ Keep `.vscode/` mostly ignored but explicitly check in `.vscode/extensions.json`
 Add one trivial smoke test per package that exercises an internal import and asserts a basic truth. For backend/contracts/domain packages, a Vitest test imports a sample exported function and asserts its return value. For `apps/web` and `packages/ui`, a Vitest + React Testing Library test renders a sample component and asserts it appears in the DOM. The point is not behavioural coverage — it is to prove that the entire toolchain (TypeScript, Vitest, jsdom, React, ESLint, Prettier, pnpm workspace resolution) actually works end-to-end before any feature work starts.
 
 **Acceptance Criteria:**
+
 - [ ] Each package contains at least one passing smoke test file under `test/` or `src/__tests__/`.
 - [ ] `apps/api` smoke test imports a type from `@ledgerarc/contracts` and asserts the workspace import resolves (compile-time check via `tsc --noEmit` on the test file).
 - [ ] `apps/web` smoke test imports a component from `@ledgerarc/ui` and renders it.

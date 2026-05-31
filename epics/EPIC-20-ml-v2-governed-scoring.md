@@ -5,6 +5,7 @@
 **Depends on:** EPIC-11, EPIC-15.
 
 **Deliverables:**
+
 - Feature store schema and ingestion job.
 - Model registry table.
 - `MLInferenceService` with shadow/active modes.
@@ -23,6 +24,7 @@
 Define `feature_vectors` table: `id`, `entityType` (`loan_case`|`lender`|`broker`), `entityId`, `featureSetVersion`, `features: jsonb`, `computedAt`. Implement `BuildFeatureVectorsJob` that scans `analytics_events`, computes per-entity feature vectors (response rate over 30/90d, terms-issued rate, completion rate, dispute rate, avg loan-size, sector concentration, etc.), and writes a row per entity per day. Features are deterministic given the same input window.
 
 **Acceptance Criteria:**
+
 - [ ] Running the job twice on the same window produces identical feature vectors — verified.
 - [ ] The feature set is versioned; changing the set bumps `featureSetVersion` and a new row per entity is produced (prior rows preserved).
 - [ ] The job processes 10 k entities in < 5 min on the CI runner.
@@ -44,6 +46,7 @@ Daily rows let models train on any historical window. Storage grows linearly wit
 Define `model_versions` table: `id`, `name`, `version`, `featureSetVersion`, `trainedAt`, `metrics: jsonb` (precision, recall, calibration), `status: 'shadow'|'active'|'retired'`, `artifactUri` (pointer to serialised model in object storage), `createdBy`. Admin endpoints to register a model, promote to active, retire. One `active` model per `name` at a time via partial unique index.
 
 **Acceptance Criteria:**
+
 - [ ] `POST /v1/admin/models` registers a new model in `shadow` status; only `platform_admin` can call.
 - [ ] Promoting a model to `active` retires the prior active model of the same name atomically.
 - [ ] Two `active` rows for the same `name` are forbidden by the partial unique index.
@@ -65,6 +68,7 @@ Artefacts live in object storage (S3-compatible); the DB stores only metadata. L
 Implement `apps/api/src/modules/ml/application/inference-service.ts` exposing `predict(modelName, features): Promise<{ value: number, explanation: SHAPContributor[], modelVersion: string }>`. Loads the active or shadow model by name from object storage (cached in memory with LRU eviction). Inference runs in-process for small models; large models route to a separate service via HTTP. The service returns predictions for both shadow and active models when both are present — the caller decides which to use.
 
 **Acceptance Criteria:**
+
 - [ ] `predict("response_likelihood", features)` returns a value in [0, 1] when the active model exists.
 - [ ] If no active model exists, `predict` throws `ModelNotAvailableError`.
 - [ ] Shadow predictions are computed and returned alongside active predictions when both are registered.
@@ -86,6 +90,7 @@ Use ONNX Runtime for in-process inference for portability. Large models (> 100 M
 Extend `RankingService` (EPIC-12) to optionally include ML predictions as additional score components when the active scoring weight version's `mlEnabled: true` flag is set. ML components are: `response_likelihood`, `terms_likelihood`, `completion_likelihood`, `price_band_prediction`, `decline_likelihood`, `broker_quality_ml`. Each becomes a score component in the final breakdown with `layer: 'ml'`. Final score weight per ML component is in the weight set. Shadow mode logs predictions but does not contribute to the rank.
 
 **Acceptance Criteria:**
+
 - [ ] Weight version with `mlEnabled: false` produces identical results to EPIC-12 — verified by snapshot test.
 - [ ] Weight version with `mlEnabled: true` and weights for ML components produces different final scores; ranks may differ.
 - [ ] Each ML component appears in `scoreBreakdown` with its own `weight` and `weighted` value.
@@ -107,6 +112,7 @@ The flag is per weight version, not global. This lets you A/B test ML-on vs ML-o
 Every prediction is logged to `ml_inference_events` (append-only) with `id`, `modelName`, `modelVersion`, `featureSetVersion`, `inputs: jsonb` (feature vector snapshot), `output: jsonb` (prediction value + SHAP top-3 contributors), `mode: 'shadow'|'active'`, `correlationId`, `createdAt`. SHAP contributors are derived from a model-specific explainer (per-model implementation; the `IExplainer` interface is the contract).
 
 **Acceptance Criteria:**
+
 - [ ] Every `predict` call writes exactly one row to `ml_inference_events`.
 - [ ] The row's `inputs` contain the exact feature vector used; the `output` includes the prediction and the top-3 contributors by absolute SHAP value.
 - [ ] Rows are append-only — verified by DB trigger.
@@ -128,6 +134,7 @@ SHAP-style explanations enable governance review: every prediction can be inspec
 Extend the Analytics Dashboard (EPIC-15-T04) with an "ML governance" section showing: per-model precision, recall, calibration over a selectable time window; rank-change distribution (how often ML moved a product up/down compared to rules-only); top-feature importance heatmap; shadow vs active comparison if both registered.
 
 **Acceptance Criteria:**
+
 - [ ] Section renders only if at least one ML model is registered.
 - [ ] Time range filter (30d / 90d / custom) updates all charts.
 - [ ] Rank-change distribution chart shows histogram of rank deltas — verified against a seeded fixture.
@@ -149,6 +156,7 @@ This screen is the governance review surface. Adding a model without enabling th
 Integration test asserting that toggling a model from shadow to active changes ranking outcomes; toggling back restores prior outcomes; and that shadow predictions are logged but not used. Run against Testcontainers with a deterministic mock model.
 
 **Acceptance Criteria:**
+
 - [ ] With model in shadow: match results are identical to rules-only — verified by comparing `final_score` against a snapshot.
 - [ ] With model active: match results may differ; predictions appear in `match_results.scoreBreakdown`.
 - [ ] Toggling back to shadow restores rules-only results.

@@ -5,6 +5,7 @@
 **Depends on:** all prior EPICs.
 
 **Deliverables:**
+
 - Structured JSON logging across the API.
 - Prometheus metrics endpoint.
 - OpenTelemetry tracing.
@@ -27,6 +28,7 @@
 Extend the EPIC-03-T02 logger to production quality. Every request emits one summary log line at completion: method, path, status, duration_ms, user_id (nullable), org_id, correlation_id, request_size_bytes, response_size_bytes. Service-level logs emitted during the request automatically inherit correlation_id via ALS. Sensitive headers (`Authorization`, `Cookie`) and sensitive body fields (per a config list) are redacted. Log level configurable via `LOG_LEVEL` env.
 
 **Acceptance Criteria:**
+
 - [ ] A request produces exactly one summary line at INFO with all required fields populated.
 - [ ] Headers `Authorization` and `Cookie` appear as `***REDACTED***` in logs — verified by capturing log output.
 - [ ] Body fields listed in `SENSITIVE_BODY_FIELDS` config (e.g. `password`, `token`) are redacted.
@@ -48,6 +50,7 @@ Use `pino`'s redaction config. Never log raw request bodies for write endpoints 
 Expose `/metrics` (admin/internal-only auth or network-restricted) emitting Prometheus-format metrics: `http_request_duration_seconds` histogram by route/method/status, `http_requests_total` counter, `db_query_duration_seconds` histogram, `ingestion_errors_total` counter, `commission_ledger_writes_total` counter (with status label), `match_run_duration_seconds` histogram, `match_run_failures_total`, `analytics_flush_failed_total`, `ml_inference_latency_seconds` (if EPIC-20 shipped). Standard process metrics (CPU, memory, GC) emitted via `prom-client` defaults.
 
 **Acceptance Criteria:**
+
 - [ ] `GET /metrics` returns Prometheus text format and contains all required metric names.
 - [ ] Metrics include labels documented in `docs/runbooks/metrics.md` — no high-cardinality labels (e.g. raw user id) leak through.
 - [ ] Endpoint is reachable only from the metrics-scraping subnet (or requires an internal API key, configurable).
@@ -69,6 +72,7 @@ High-cardinality labels (user id, case id) destroy Prometheus performance. Docum
 Instrument every Fastify route and every Prisma query as OTel spans. Spans carry `correlation_id` as a baggage item. Export traces via OTLP to the configured `OTEL_EXPORTER_OTLP_ENDPOINT`. Sampling: 100 % for errors, 10 % for successful requests (configurable). The container's service entry points are instrumented as child spans.
 
 **Acceptance Criteria:**
+
 - [ ] A request produces a parent HTTP span with Prisma queries as child spans.
 - [ ] A failed request produces a sampled span (100 % capture) with `status: ERROR` and exception attributes.
 - [ ] Spans include `http.route`, `http.method`, `http.status_code`, `user.id`, `org.id`, `correlation_id`.
@@ -90,6 +94,7 @@ Use `@opentelemetry/auto-instrumentations-node` for the baseline plus a small Fa
 Author Grafana dashboards under `infra/grafana/dashboards/` as JSON. Dashboards: `api-latency.json` (P50/P95/P99 by route), `match-run-throughput.json` (runs/min, failures, duration distribution), `commission-ledger-health.json` (writes/day, reversals, status distribution), `ingestion-errors.json` (errors by source, top error reasons), `audit-event-volume.json` (events/day by type), `ml-governance.json` (if EPIC-20 shipped). Each dashboard includes a description, the metrics it consumes, and ownership tag.
 
 **Acceptance Criteria:**
+
 - [ ] Each dashboard JSON is valid Grafana 11+ format.
 - [ ] Dashboards reference only metrics declared in EPIC-21-T02.
 - [ ] Each dashboard has a header text panel explaining what it shows and who owns it.
@@ -111,6 +116,7 @@ Dashboards are committed as JSON because they are part of the system. Out-of-ban
 Author Prometheus alerting rules under `infra/alerts/` as YAML. Rules: API 5xx rate > 1 % over 5 min, DB connection pool > 90 % saturated for 5 min, match-run failure rate > 1 % over 15 min, commission ledger write failures > 0 over 5 min (page immediately — money-critical), audit event write failures > 0 over 5 min, analytics flush failure sustained > 30 min, ML inference latency P99 > 1 s (if EPIC-20 shipped), readiness probe failure > 2 of last 5. Each rule has severity (`page` or `ticket`), runbook link, and ownership.
 
 **Acceptance Criteria:**
+
 - [ ] All alert YAML files validate against the Prometheus alert rule schema (`promtool check rules`).
 - [ ] Each alert has `annotations.runbook` pointing to a runbook in `docs/runbooks/`.
 - [ ] Commission ledger write failure alert is severity `page`.
@@ -132,6 +138,7 @@ Author Prometheus alerting rules under `infra/alerts/` as YAML. Rules: API 5xx r
 Author multi-stage Dockerfiles for `apps/api` and `apps/web`. Stages: builder (installs deps, builds, runs tests), runtime (distroless base, only built artefacts + production deps). Image labels include `git.commit`, `build.timestamp`, `app.version`. Update `docker-compose.yml` to include API, Web, Postgres, Redis (for rate limiter), and a reverse-proxy stub (nginx or Caddy) for local TLS.
 
 **Acceptance Criteria:**
+
 - [ ] `docker build -f apps/api/Dockerfile .` produces an image under 200 MB.
 - [ ] No secrets are baked into the image — verified by scanning the image with `dive` or similar and asserting absence of `.env` files.
 - [ ] Distroless runtime image has no shell — `docker run --rm <image> sh` exits non-zero.
@@ -153,6 +160,7 @@ Distroless is mandatory for production runtime. Shells in production containers 
 Author Terraform under `infra/terraform/` provisioning the production cloud footprint. Modules: VPC + subnets, managed Postgres (with read replica), Redis, container registry, container runtime (Cloud Run or ECS — choice in `docs/adr/0003-runtime-platform.md`), object storage bucket for documents and model artefacts, secrets manager, KMS keys, IAM roles per service. State backend: cloud-hosted with locking.
 
 **Acceptance Criteria:**
+
 - [ ] `terraform plan` against a staging environment completes with no errors and shows the expected resource graph.
 - [ ] All secrets resources reference variables; no secret value is in source.
 - [ ] All IAM roles follow least privilege — documented in `docs/adr/0004-iam-model.md`.
@@ -174,6 +182,7 @@ The IaC is the production source of truth — manual cloud console changes are f
 Configure daily Postgres snapshots (via the managed DB service) with 30-day retention. Author `infra/scripts/restore.sh` that restores from a named snapshot into a sandbox database, applies pending migrations, and runs a sanity check (row counts, schema diff vs head). Schedule a monthly restore drill (cron in `infra/scripts/`); failure pages on-call.
 
 **Acceptance Criteria:**
+
 - [ ] Snapshots are created daily — verified by listing snapshots in the cloud console.
 - [ ] Retention policy is 30 days — verified by an old snapshot being missing.
 - [ ] `restore.sh` against the most recent snapshot completes within 60 min on a real-sized dataset.
@@ -195,6 +204,7 @@ Untested backups are not backups. The drill is the only way to know restore work
 Author runbooks under `docs/runbooks/`. Required runbooks: `deploy.md` (release procedure including feature-flag gating and rollback), `rollback.md` (how to revert a deploy), `failed-match-run.md`, `commission-discrepancy.md`, `audit-write-failure.md`, `ingestion-backlog.md`, `auth-provider-outage.md`, `database-failover.md`, `model-incident.md` (if EPIC-20 shipped). Each runbook has: purpose, when to use, severity, step-by-step procedure with concrete commands, rollback steps, and a "tested on YYYY-MM-DD" footer.
 
 **Acceptance Criteria:**
+
 - [ ] Every runbook file exists with the required sections.
 - [ ] Every alert from EPIC-21-T05 has a `runbook` annotation linking to one of these files.
 - [ ] At least 4 runbooks have been tested in a tabletop exercise within the last 90 days — date stamps in the footer.
@@ -216,6 +226,7 @@ Runbooks rot. The footer date forces periodic re-validation.
 Engage an external security firm to perform a penetration test of the staging environment (production-equivalent config). Scope: API auth and authz, ingestion adapters, public form CAPTCHA bypass attempts, audit immutability, commission idempotency, sensitive-data leaks, OWASP Top 10. Receive a report; file `docs/security/pentest-<date>.md`. Every Critical/High finding either closed with a linked PR or risk-accepted with sign-off from the security owner.
 
 **Acceptance Criteria:**
+
 - [ ] Report PDF stored in `docs/security/` and indexed in `docs/security/README.md`.
 - [ ] Every Critical and High finding has an entry in `docs/security/pentest-<date>-tracking.md` with status: `closed | risk-accepted | in-progress` and a linked issue/PR.
 - [ ] Zero open Critical findings at the time of production launch.
@@ -237,6 +248,7 @@ The pen test is the final pre-launch gate. Closing findings before launch is far
 Author `apps/api/test/smoke/` (Playwright + API tests) that hits the deployed environment via its public URL. Runs after every deploy as a gate. Tests: auth login, create loan case, list lender products, run a match against a seeded test case, view the corresponding audit event, export a small CSV of audit events. Each test uses a dedicated `smoke-test` user with isolated org so production data is not affected.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm smoke --url=https://api.staging.ledgerarc.com` runs all smoke tests and exits 0 on success.
 - [ ] Total runtime < 5 minutes.
 - [ ] Each test cleans up its created data on completion.

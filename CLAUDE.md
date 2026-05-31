@@ -1,8 +1,8 @@
 ╔══════════════════════════════════════════════════════════════╗
-║          ⚠️  RULES ARE NON-NEGOTIABLE AND MANDATORY          ║
-║  Every agent, developer, and automated process must read     ║
-║  and follow every rule in this file before touching any      ║
-║  code, config, or infrastructure. No exceptions.             ║
+║ ⚠️ RULES ARE NON-NEGOTIABLE AND MANDATORY ║
+║ Every agent, developer, and automated process must read ║
+║ and follow every rule in this file before touching any ║
+║ code, config, or infrastructure. No exceptions. ║
 ╚══════════════════════════════════════════════════════════════╝
 
 # LedgerArc — Supreme Operating Manual
@@ -16,6 +16,7 @@ This document is the single source of truth for how work is done in this reposit
 Before starting any task — no matter how small — you MUST identify and load all skills relevant to that task's domain. Loading a skill means reading and internalising its documentation fully before writing any code.
 
 **What counts as a skill:**
+
 - Framework or library setup guides specific to this project
 - Design system documentation
 - API contract specifications
@@ -50,11 +51,13 @@ Security audit covering: input validation, injection vectors, authentication and
 All development on this project follows strict TDD. There is no other acceptable workflow.
 
 **The cycle:**
+
 1. **Red** — Write a failing test that defines the expected behaviour precisely.
 2. **Green** — Write the minimum code required to make the test pass.
 3. **Refactor** — Clean the implementation without breaking the test.
 
 **Coverage requirements:**
+
 - All business logic modules: ≥ 85% line and branch coverage
 - Core domain logic (financial calculations, state machines, access control, critical algorithms): 100% branch coverage
 - All API endpoints: integration tests required
@@ -87,6 +90,7 @@ BREAKING CHANGE: <description or "none">
 `feat` `fix` `refactor` `test` `docs` `chore` `perf` `security` `ci`
 
 **Rules:**
+
 - Feature branch per task. Never commit directly to `main` or `develop`.
 - Never force-push shared branches.
 - Every task ends with a Pull Request. PR description summarises: what was built, what tests exist, what the review commands found.
@@ -99,6 +103,7 @@ BREAKING CHANGE: <description or "none">
 These apply to every file, every function, every decision in this codebase:
 
 **Code quality:**
+
 - Consistency over cleverness. Code is read far more than it is written.
 - Every function does one thing. If you need "and" to describe it, split it.
 - No magic numbers or magic strings. Named constants only.
@@ -106,23 +111,27 @@ These apply to every file, every function, every decision in this codebase:
 - All public functions and modules have documentation comments.
 
 **Architecture:**
+
 - Separate concerns cleanly: intake, business logic, persistence, and presentation are distinct layers.
 - Dependencies point inward. Business logic does not depend on framework internals.
 - Configuration is external. No environment-specific values hardcoded anywhere.
 - Secrets live in environment variables or a secrets manager. Never in source code, ever.
 
 **APIs:**
+
 - All endpoints versioned (`/v1/`, `/v2/`, etc.).
 - All endpoints authenticated unless explicitly and intentionally public.
 - All responses use consistent envelope structures (data, error, meta).
 - All errors return structured, machine-readable responses with a human-readable message.
 
 **Data:**
+
 - Schema changes via migration files only. Never alter a production table directly.
 - Sensitive data identified, classified, and handled appropriately at every layer.
 - Audit trail on all writes to critical entities.
 
 **Accessibility and UX (for UI work):**
+
 - WCAG 2.1 AA minimum on all interfaces.
 - Every interactive element reachable by keyboard.
 - Status never communicated by colour alone — always icon + text + colour.

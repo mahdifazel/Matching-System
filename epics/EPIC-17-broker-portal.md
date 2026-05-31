@@ -5,6 +5,7 @@
 **Depends on:** EPIC-07, EPIC-12, EPIC-16.
 
 **Deliverables:**
+
 - Broker Loan Intake Wizard wired into AppShell.
 - Broker Loan Dashboard wired into AppShell.
 - Broker Match Results screen.
@@ -23,6 +24,7 @@
 Take the wizard from EPIC-07-T05 and dashboard from EPIC-07-T07 and embed them in the `<AppShell variant="broker">` from EPIC-16-T02. The wizard uses `<WizardScreen>`, the dashboard uses `<DashboardScreen>`. Update the broker navigation to highlight the active route. Replace the placeholder fetch wrapper in those screens with the typed API client from EPIC-16-T05.
 
 **Acceptance Criteria:**
+
 - [ ] Visiting `/broker/dashboard` renders the dashboard inside the broker AppShell with the "Dashboard" nav item highlighted.
 - [ ] Visiting `/broker/loans/new` renders the wizard inside the broker AppShell with breadcrumb `Dashboard / New loan`.
 - [ ] All previous EPIC-07 acceptance criteria still pass with the new shell.
@@ -44,6 +46,7 @@ This is a wiring task, not a redesign. Behaviour must be preserved exactly.
 Implement the screen detailed in EPIC-12-T04 inside the broker AppShell. Wires up the typed API client to `GET /v1/loan-cases/:id/match-results`. Shows ranked products with `<ScoreBar>`, lender info, estimated rate, speed indicator, and explanation. Compare drawer for up to 4 products. Toggle for ineligible products. "Request terms" button per row writes via `POST /v1/loan-cases/:id/products/:productId/request-terms` and shows a success toast.
 
 **Acceptance Criteria:**
+
 - [ ] Screen loads ranked products and renders them in rank order.
 - [ ] Compare drawer enforces max 4 selections.
 - [ ] Request-terms button triggers the API call and on success disables itself, shows "Terms requested" badge, and emits a toast.
@@ -66,6 +69,7 @@ Re-uses the `<ScoreBar>` from EPIC-16. Scores come from the API; no client-side 
 Implement `apps/web/src/portals/broker/terms-comparison/` displaying side-by-side comparison of lender offers (terms received). Columns per offer: lender, gross loan amount, net loan amount (after fees), rate, fees breakdown (arrangement, exit, valuation), conditions (list), speed to drawdown, procurement fee, lender notes. Actions per offer: shortlist (visual highlight), accept (proceeds to acceptance flow), request amendment (opens modal to send a message).
 
 **Acceptance Criteria:**
+
 - [ ] Screen renders up to 8 offers in a horizontally-scrollable comparison view; 9th offer prompts a "show only top 8" notice.
 - [ ] Shortlist action toggles a visual highlight and updates a "shortlisted: N" counter in the header.
 - [ ] Accept action opens an AlertDialog requiring confirmation; on confirm calls the API and routes to a post-acceptance screen.
@@ -88,6 +92,7 @@ The comparison view uses CSS grid with horizontal scroll for the offers; the row
 Implement `apps/web/src/portals/broker/case/:id/messages` (and the corresponding lender route in EPIC-18) as a message thread tied to a loan case. Messages have types: `question`, `document_request`, `status_update`, `free_text`. The broker sends and receives messages; document requests show inline upload UI for the broker to respond. Backed by API: `GET /v1/case-messages?caseId=...`, `POST /v1/case-messages`, `PATCH /v1/case-messages/:id/respond`.
 
 **Acceptance Criteria:**
+
 - [ ] Thread renders newest at bottom with auto-scroll on new messages.
 - [ ] Sending a message via Enter (or Cmd/Ctrl+Enter) posts it via API and appends optimistically.
 - [ ] Document request messages render an upload affordance; uploading attaches the doc to the case via EPIC-07-T03.
@@ -110,6 +115,7 @@ Real-time is "nice to have" — start with 10 s polling and document the upgrade
 Author per-feature TanStack Query hooks in `apps/web/src/portals/broker/api/`. One hook per endpoint: `useLoanCases`, `useLoanCase`, `useCreateLoanCase`, `useMatchResults`, `useRequestTerms`, `useTermsForCase`, `useShortlistTerms`, `useAcceptTerms`, `useCaseMessages`, `useSendCaseMessage`. Each is a thin wrapper around the typed API client (EPIC-16-T05) with query keys, stale times, and invalidation rules declared.
 
 **Acceptance Criteria:**
+
 - [ ] Every endpoint used by the broker portal has a hook in this directory.
 - [ ] Hooks are typed against contracts schemas — passing an invalid argument is a compile error.
 - [ ] Query keys are derived deterministically (e.g. `["loan-case", caseId]`) so invalidation across hooks works.
@@ -131,6 +137,7 @@ Centralising in hooks lets you change the underlying transport (e.g. React Serve
 Playwright E2E: sign in as `broker`, create a loan, complete the wizard, submit to matching, navigate to match results (after backend pipeline runs — test polls until results appear), select 2 products and request terms, navigate to terms comparison once terms arrive (seeded test data), shortlist a term sheet, accept it.
 
 **Acceptance Criteria:**
+
 - [ ] Test completes in under 3 minutes on CI.
 - [ ] Passes 10 consecutive runs locally without flakes.
 - [ ] HAR captured on failure.

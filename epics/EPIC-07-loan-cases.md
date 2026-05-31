@@ -5,6 +5,7 @@
 **Depends on:** EPIC-04, EPIC-06.
 
 **Deliverables:**
+
 - `loan_cases` CRUD endpoints with broker org scoping.
 - Loan case state machine with audited transitions.
 - Document attachment endpoints with virus scan and mime-type whitelist.
@@ -23,6 +24,7 @@
 Implement `apps/api/src/modules/loan-cases/` exposing `GET /v1/loan-cases` (broker sees own org, admin sees all, lender access deferred to EPIC-13), `GET /v1/loan-cases/:id`, `POST /v1/loan-cases` (creates in `draft`), `PATCH /v1/loan-cases/:id`, `DELETE /v1/loan-cases/:id` (only if `draft`; otherwise 409). All bodies validated against `LoanCaseSchema` from contracts (EPIC-02). Cursor pagination with filters: `status`, `loanType`, `createdAfter`. Updates only allowed on mutable statuses (`draft`, `matching` for some fields). Every write emits an `audit_event`.
 
 **Acceptance Criteria:**
+
 - [ ] `POST /v1/loan-cases` with valid body creates a row in `draft` and returns 201 with the case body.
 - [ ] `PATCH /v1/loan-cases/:id` on a `completed` case returns 409 with `error.code = "CASE_IMMUTABLE_AT_STATUS"`.
 - [ ] A broker user from org A receives 404 (not 403) when reading a case from org B — to avoid leaking case existence.
@@ -44,6 +46,7 @@ Implement `apps/api/src/modules/loan-cases/` exposing `GET /v1/loan-cases` (brok
 Implement `apps/api/src/modules/loan-cases/domain/status-machine.ts`. Allowed transitions: `draft → matching` (on submit), `matching → shared` (when access decisions are computed for at least one lender), `shared → terms_received` (on first lender terms), `terms_received → completed` (only via EPIC-14's completion use-case), any non-terminal → `withdrawn` (broker initiated). Transitions invoke `transitionLoanStatus(current, next, context) → Result`. Each transition has a list of preconditions (e.g. `matching → shared` requires at least one match result row); failures return 409 with structured reason.
 
 **Acceptance Criteria:**
+
 - [ ] `transitionLoanStatus("draft", "matching", { hasRequiredFields: true, hasConsent: true })` returns `matching`.
 - [ ] `transitionLoanStatus("draft", "matching", { hasRequiredFields: false })` returns an error with code `MISSING_REQUIRED_FIELDS` and the missing field list.
 - [ ] `transitionLoanStatus("draft", "completed")` returns `INVALID_STATUS_TRANSITION`.
@@ -65,6 +68,7 @@ The state machine is pure. The route handler is the only place that combines tra
 Implement `POST /v1/loan-cases/:id/documents` (multipart upload, returns presigned URL or direct upload result) and `DELETE /v1/loan-cases/:id/documents/:docId`. Accept mime types: `application/pdf`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (xlsx), `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (docx), `image/png`, `image/jpeg`. Max size 25 MB per file. Each upload triggers an asynchronous virus scan via a stub adapter (`IVirusScanner`); real implementation can be ClamAV or a cloud service. Document rows are linked to `loan_case_documents` with `id`, `caseId`, `type`, `filename`, `mimeType`, `sizeBytes`, `storageKey`, `scanStatus`, `uploadedBy`, `uploadedAt`.
 
 **Acceptance Criteria:**
+
 - [ ] Uploading a 30 MB PDF returns 413 with `error.code = "FILE_TOO_LARGE"`.
 - [ ] Uploading a `.exe` returns 415 with `error.code = "UNSUPPORTED_MIME_TYPE"`.
 - [ ] Uploading a valid PDF returns 201; row created with `scanStatus = "pending"`; scanner stub fires asynchronously and updates `scanStatus` to `clean` or `infected`.
@@ -87,6 +91,7 @@ Use streaming upload to avoid loading large files into memory. Mime-type sniffed
 Implement `POST /v1/loan-cases/:id/consent` accepting `{ consentTextVersion: string, accepted: true, ip?: string, userAgent?: string }`. Server overrides client-supplied `ip` with the trusted source IP from the request (proxy header if behind reverse proxy, configured via env). Stores in `loan_case_consents` (append-only) with `caseId`, `userId`, `consentTextVersion`, `ip`, `userAgent`, `createdAt`. Submission to matching (T02) requires a consent row whose `consentTextVersion` matches the current published version.
 
 **Acceptance Criteria:**
+
 - [ ] `POST /v1/loan-cases/:id/consent` with `accepted: false` returns 422 with `error.code = "CONSENT_NOT_ACCEPTED"`.
 - [ ] Server overrides client-supplied `ip` — verified by sending a fake `ip` in the body and confirming the stored value comes from `request.ip`.
 - [ ] Submission to matching with no consent row returns 409 with `error.code = "CONSENT_REQUIRED"`.
@@ -108,6 +113,7 @@ Reverse-proxy IP source is configured via `TRUSTED_PROXY_IPS` env var. Without t
 Implement `apps/web/src/portals/broker/intake/` as a multi-step React Hook Form + Zod wizard with steps: 1) Loan details, 2) Borrower, 3) Security, 4) Exit strategy, 5) Documents, 6) Consent. Each step uses sub-schemas from `@ledgerarc/contracts`. Step navigation is forward-only without explicit "Save draft" — but every field change triggers a debounced PATCH to the API so the wizard auto-saves. On step submit, the step's data is validated locally and remotely. Submit-to-matching button appears only on step 6 after consent is accepted and overall completeness is ≥ a configurable threshold (default 80 %).
 
 **Acceptance Criteria:**
+
 - [ ] Filling step 1 with a valid amount and tabbing to the next field triggers a debounced PATCH within 1 s (verified with mocked timers).
 - [ ] Navigating to step 2 with an invalid step 1 (e.g. negative amount) shows inline errors and blocks navigation.
 - [ ] Refreshing the browser mid-wizard reloads the saved state from the API and resumes on the same step.
@@ -130,6 +136,7 @@ Use `useFormState` from React Hook Form with the resolver bound to the per-step 
 Implement `<DataCompletenessMeter>` in `packages/ui/src/platform/` and integrate it at the top of the broker intake wizard. The meter shows a percent (0–100) of completeness, with breakdowns per category (loan, borrower, security, exit, documents, consent). The percent is computed by a pure function `computeCompleteness(loanCase): { overall, byCategory }` in `packages/domain/src/completeness/` so backend and frontend agree on the number. The meter also lists the top 3 missing fields that would most improve match quality (a hint owned by the eligibility/scoring rules).
 
 **Acceptance Criteria:**
+
 - [ ] `computeCompleteness(emptyDraft)` returns `overall: 0`; `computeCompleteness(fullyFilledFixture)` returns `overall: 100`.
 - [ ] The "top 3 missing" list is empty when completeness is 100 and non-empty otherwise.
 - [ ] The meter updates within 100 ms of any field change (debounced) — verified with a Storybook performance story.
@@ -152,6 +159,7 @@ Completeness is not the same as eligibility — a 100 %-complete case can still 
 Implement `apps/web/src/portals/broker/dashboard/` showing a pipeline view: cards grouped by status (`draft`, `matching`, `shared`, `terms_received`, `completed`), each card showing case name, loan amount, borrower, days in status, lender response count, priority alerts (e.g. consent missing, stale > 14 days). Filters by date range, loan type, region. Clicking a card opens the case detail (links to wizard for draft, match results for matching+, terms comparison for terms_received).
 
 **Acceptance Criteria:**
+
 - [ ] Dashboard loads in < 1 s for a broker with 200 cases — measured against a seeded fixture.
 - [ ] Each pipeline column shows a count; clicking the column header filters the view to that status.
 - [ ] Priority alert badge appears on cards with stale > 14 days; clicking the badge surfaces the reason.
@@ -174,6 +182,7 @@ Data fetched in parallel per column via TanStack Query. Polling interval 30 s fo
 Author a Playwright E2E test driving the full broker happy path: sign in as `broker`, click "New loan case", complete every wizard step with valid data, accept consent, see completeness reach 100 %, click Submit to matching, see the case appear in the `matching` column of the dashboard. Asserts the corresponding loan case row exists in the DB and a `loan.status_changed` audit event was emitted.
 
 **Acceptance Criteria:**
+
 - [ ] Test completes in under 90 s on CI.
 - [ ] Test passes 10 consecutive runs locally without flakes.
 - [ ] Test exercises both the auto-save path (mid-wizard refresh) and the explicit submit path.

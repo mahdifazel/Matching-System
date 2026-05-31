@@ -5,6 +5,7 @@
 **Depends on:** EPIC-01, EPIC-02.
 
 **Deliverables:**
+
 - Hexagonal folder structure under `apps/api/src/`.
 - Fastify HTTP server bootstrapped with structured logging and correlation ids.
 - Prisma schema and initial migration covering every canonical table.
@@ -24,6 +25,7 @@
 Create the folder layout under `apps/api/src/`: `modules/<name>/{domain,application,infrastructure,interface}`, `composition/`, `framework/`, `shared/`. Add `modules/_template/` as a documented sample showing how every module is laid out: `domain/` contains pure entities and use-cases (no I/O), `application/` contains use-cases that orchestrate repositories and services, `infrastructure/` contains Prisma repositories and external adapters, `interface/` contains Fastify route handlers. Add an ESLint rule that prevents `domain/` files from importing anything outside `domain/` or `@ledgerarc/contracts`/`@ledgerarc/domain`.
 
 **Acceptance Criteria:**
+
 - [ ] Every module subfolder exists and contains an `index.ts` re-exporting its public surface.
 - [ ] An import in `modules/<x>/domain/` of any Prisma symbol fails `pnpm lint` via `import/no-restricted-paths`.
 - [ ] An import in `modules/<x>/domain/` of any Fastify symbol fails `pnpm lint`.
@@ -45,6 +47,7 @@ The dependency rule (CLAUDE.md Section 5) is enforced by the linter, not by conv
 Implement `apps/api/src/framework/server.ts` that builds and starts the Fastify instance. Configure: `pino` JSON logger with `request-id` propagation, `@fastify/sensible` for HTTP error helpers, request lifecycle hooks that log start/finish with method, path, status, duration, user id (when authenticated, set in EPIC-05), org id, correlation id. Correlation id comes from the `X-Correlation-Id` header if present and valid UUID, otherwise generated. Every log line emitted during request handling includes the correlation id automatically via `AsyncLocalStorage` context.
 
 **Acceptance Criteria:**
+
 - [ ] Sending a request without `X-Correlation-Id` produces a log line containing a generated UUID v4 as `correlationId`.
 - [ ] Sending a request with `X-Correlation-Id: abc-123` produces log lines tagged with `abc-123` and the response carries the same header back.
 - [ ] Invalid `X-Correlation-Id` (not a UUID, > 64 chars) is replaced by a fresh one and a warning is logged.
@@ -66,6 +69,7 @@ Use `pino-http` for request logging. Use `AsyncLocalStorage` to propagate the co
 Define `apps/api/prisma/schema.prisma` with the full canonical schema. Tables: `organisations`, `users`, `user_roles`, `loan_cases`, `loan_case_documents`, `loan_case_consents`, `lender_products`, `lender_product_criteria_versions`, `match_runs`, `match_results`, `commission_ledger`, `audit_events`, `analytics_events`, `algorithm_versions`, `scoring_weight_versions`, `eligibility_rule_versions`, `ingestion_imports`, `ingestion_errors`, `ingestion_mapping_templates`, `completion_evidence`. Every row has `id (uuid)`, `created_at (timestamptz default now)`; mutable rows also have `updated_at` with a trigger maintained by `prisma-extension-update-at` or a migration-level trigger. Money columns are `BigInt`. Variable-shape data (criteria, score components, rejection reasons, reason payloads) are `Json`. Append-only tables (`commission_ledger`, `audit_events`, `analytics_events`, `loan_case_consents`, criteria versions, weight versions, rule versions) omit `updated_at` and acquire a `BEFORE UPDATE OR DELETE` trigger that raises an exception.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm prisma validate` exits 0.
 - [ ] Every table listed above exists as a Prisma model with the fields declared in `EPICS.md` and EPIC-02.
 - [ ] Every monetary column has type `BigInt` in Prisma and `BIGINT NOT NULL` in the generated migration.
@@ -88,6 +92,7 @@ Variable-shape JSON columns are `Json` in Prisma but the runtime shape is enforc
 Generate the initial migration `0001_init` via `prisma migrate dev`. Add `docker-compose.yml` at the repo root with a Postgres 16 service exposing port 5432, named volume for data, and an `app` user with a generated password loaded from `.env`. Add scripts `pnpm db:up`, `pnpm db:down`, `pnpm db:reset`, `pnpm db:migrate`, `pnpm db:studio`. The initial migration must include the append-only triggers from T03 — written as raw SQL appended to the Prisma-generated SQL file. Add `.env.example` declaring `DATABASE_URL`, `DIRECT_DATABASE_URL` (for migrations), `POSTGRES_PASSWORD`.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm db:up` starts Postgres in < 10 s on a typical laptop.
 - [ ] `pnpm db:migrate` applies `0001_init` and produces no diff against the schema.
 - [ ] Inserting a row into `commission_ledger` then attempting `UPDATE` on it returns a Postgres error referencing the append-only trigger.
@@ -110,6 +115,7 @@ The append-only triggers are SQL-only and Prisma does not understand them, so fu
 Implement `apps/api/src/shared/repository/` providing: (a) a `BaseRepository<T>` exposing `findById`, `findMany`, `create`, `update`, `delete` (the latter two throw on append-only tables based on a `mode: "append-only"` flag), (b) a `withinTransaction<T>(fn: () => Promise<T>): Promise<T>` helper that uses `AsyncLocalStorage` to expose the current Prisma transaction client to repositories called inside it, (c) automatic rollback on thrown errors. Every concrete repository extends `BaseRepository` and uses the ALS-provided client when present.
 
 **Acceptance Criteria:**
+
 - [ ] Calling a repository method outside any transaction uses the default Prisma client.
 - [ ] Calling the same repository method inside `withinTransaction(fn)` uses the transaction client — verified by an integration test that aborts mid-transaction and confirms no rows were written.
 - [ ] `withinTransaction` nested inside another `withinTransaction` reuses the outer transaction (no savepoints by default).
@@ -131,6 +137,7 @@ Use Prisma's `$transaction(fn)` interactive form. Store the transactional client
 Implement `apps/api/src/composition/container.ts`. The container is a single object built at process start that holds the wired graph: Prisma client, every repository, every application service, every use-case. It is constructed once and injected into the Fastify instance via decoration (`app.decorate("container", container)`). Route handlers read services from the container — no service constructs its own dependencies. Provide a `buildContainer(deps)` function that accepts overrides for tests (mock repositories, stub clocks, fake clients).
 
 **Acceptance Criteria:**
+
 - [ ] `buildContainer()` returns an object whose keys correspond to registered services with TypeScript types — accessing a missing key fails at compile time.
 - [ ] Calling `buildContainer({ clock: fakeClock })` returns a container where every service that depends on `clock` uses the fake one — verified by a test that advances the fake clock and asserts a service's behaviour changes.
 - [ ] No `new` keyword for service or repository construction appears in any `interface/` file.
@@ -152,6 +159,7 @@ Prefer manual wiring over a DI framework. The container is a plain object with e
 Implement `apps/api/src/framework/error-envelope.ts` translating thrown domain errors into HTTP responses with the canonical shape `{ error: { code: string, message: string, details?: object }, meta: { correlationId } }`. Map: `ValidationError → 422`, `NotFoundError → 404`, `ConflictError → 409`, `UnauthorizedError → 401`, `ForbiddenError → 403`, `IdempotencyReplayError → 200 with original response`, `DomainError (base) → 400`, anything else → 500 with the message redacted in production and stack logged.
 
 **Acceptance Criteria:**
+
 - [ ] A route throwing `NotFoundError("loan case", id)` returns HTTP 404 with body `{ error: { code: "NOT_FOUND", message: "loan case <id> not found" }, meta: { correlationId } }`.
 - [ ] A route throwing `ValidationError(zodError)` returns HTTP 422 with `error.details.fieldErrors` containing each path → message from the Zod issue tree.
 - [ ] A route throwing a non-domain error returns HTTP 500 with `error.message === "Internal server error"` in production mode; the original error and stack are logged at level `error`.
@@ -173,6 +181,7 @@ Errors thrown deep inside the call stack bubble to the Fastify error handler. Do
 Set up `apps/api/test/helpers/test-db.ts` using Testcontainers to spin up a real Postgres for each integration test file. Provide `setupTestDb()` that: starts a container, runs Prisma migrations, returns a Prisma client bound to the container. Provide `withCleanDb(fn)` that truncates every table between tests in the correct order (respecting FKs). Provide fixture builders (test data factories) for the most common entities (`makeOrganisation`, `makeLoanCase`, `makeLenderProduct`) returning Zod-valid instances. Document that every backend integration test uses this harness — mocks are forbidden for the database layer.
 
 **Acceptance Criteria:**
+
 - [ ] A sample integration test starts the container, writes a row, reads it back, and tears down — total time < 5 s on a typical laptop.
 - [ ] `withCleanDb` truncates every table; a test that wrote rows in test 1 sees zero rows at the start of test 2.
 - [ ] `makeLoanCase()` returns an object that `LoanCaseSchema.parse` accepts without modification.
@@ -194,6 +203,7 @@ Run Testcontainers with `reuse: true` in dev to avoid container churn. Use a sin
 Implement `/healthz` (liveness) returning HTTP 200 if the process is up. Implement `/readyz` (readiness) returning HTTP 200 only if (a) the DB connection succeeds within 500 ms via `SELECT 1`, (b) Prisma `_prisma_migrations` table reports the latest migration as applied, (c) every container-registered service self-reports healthy via an optional `checkHealth()` method. Both endpoints bypass authentication. The readiness check times out at 1 s and returns 503 on any failure with a JSON body describing which sub-check failed.
 
 **Acceptance Criteria:**
+
 - [ ] `GET /healthz` returns 200 with body `{ status: "ok" }` while the DB is down.
 - [ ] `GET /readyz` returns 503 with body `{ status: "not_ready", checks: { db: "failed: connection refused" } }` while the DB is down.
 - [ ] `GET /readyz` returns 200 once the DB is reachable and migrations are at head.

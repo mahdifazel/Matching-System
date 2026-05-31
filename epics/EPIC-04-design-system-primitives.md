@@ -5,6 +5,7 @@
 **Depends on:** EPIC-01.
 
 **Deliverables:**
+
 - Design tokens as CSS custom properties wired into Tailwind v4.
 - Light and dark theme variants (dark restricted to the Admin Analytics dashboard).
 - Vite + React + React Compiler set up for `packages/ui` and `apps/web`.
@@ -23,6 +24,7 @@
 Define the LedgerArc token system in `packages/ui/src/tokens/`. Tokens cover: colour (semantic — `--color-bg-default`, `--color-bg-subtle`, `--color-fg-default`, `--color-fg-muted`, `--color-border-default`, `--color-accent-primary`, `--color-status-success`, `--color-status-warning`, `--color-status-danger`, `--color-status-info`), typography (font families, sizes from `--font-size-xs` to `--font-size-3xl`, line heights, weights), spacing (4 px base scale `--space-0` through `--space-32`), radius, shadow, motion (duration + easing). Tokens are CSS custom properties on `:root`, wired into Tailwind v4 via the `@theme` directive in `packages/ui/src/tokens/theme.css`. Tailwind utilities then reference tokens (`bg-default`, `text-fg-default`, etc.) — no hex literals are permitted in component code.
 
 **Acceptance Criteria:**
+
 - [ ] `:root` defines every documented token; `getComputedStyle(document.documentElement).getPropertyValue("--color-bg-default")` returns a non-empty value in a smoke test.
 - [ ] An ESLint rule (`no-restricted-syntax` or a custom rule) fails any file under `packages/ui/src/components/**` containing a hex colour literal (`/#[0-9a-fA-F]{3,8}\b/`).
 - [ ] A Tailwind class `bg-accent-primary` resolves to `var(--color-accent-primary)` in the compiled CSS.
@@ -44,6 +46,7 @@ Tailwind v4 reads tokens from CSS via `@theme`. Keep raw hex values only inside 
 Define light theme as the `:root` token block from T01 and dark theme as `[data-theme="dark"]` overriding the colour tokens. Dark mode is restricted to the Admin Analytics dashboard (EPIC-19); all other screens render light only. Provide `<ThemeProvider theme="light"|"dark"|"system">` setting `data-theme` on a wrapper div (not `html`) so the rest of the app remains light. Document the rule in `packages/ui/README.md`.
 
 **Acceptance Criteria:**
+
 - [ ] Wrapping a component in `<ThemeProvider theme="dark">` causes its `--color-bg-default` to resolve to the dark value (verified via `getComputedStyle`).
 - [ ] Nesting `<ThemeProvider theme="light">` inside `<ThemeProvider theme="dark">` reverts to light tokens for the inner subtree.
 - [ ] `theme="system"` reads `prefers-color-scheme` and applies the matching theme; toggling the system setting updates the rendered tokens within one frame.
@@ -65,6 +68,7 @@ The default consumer in `apps/web` is light. The Admin Analytics dashboard opts 
 Configure `packages/ui` and `apps/web` with Vite, React 19+, and the React Compiler (`babel-plugin-react-compiler` or the official Vite plugin). Add `vite.config.ts` per package importing the React plugin and the React Compiler plugin in `annotation` mode for safety. Wire Tailwind v4 via its Vite plugin. Configure path aliases (`@/*` for `apps/web` src, `@ledgerarc/ui` for the workspace package). Confirm hot-module reloading works for both packages in dev.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm dev` in `apps/web` starts Vite, opens `http://localhost:5173`, and renders a placeholder home page.
 - [ ] Editing a component in `packages/ui` triggers HMR in `apps/web` without a full reload.
 - [ ] React Compiler is active — verified by a build log line listing the number of compiled components or by inspecting the output for the `__react_compiler` marker.
@@ -86,6 +90,7 @@ Use the React Compiler in `annotation` mode initially — opt in per component w
 Install Storybook 8+ in `packages/ui` with the Vite builder. Configure: theme toggle from T02 in toolbar, `@storybook/addon-a11y`, `@storybook/addon-interactions`. Add a "Tokens" docs page rendering every token from T01 as a labelled swatch/sample. Each subsequent component task adds its own story file. Storybook runs via `pnpm storybook` and builds via `pnpm storybook:build`.
 
 **Acceptance Criteria:**
+
 - [ ] `pnpm storybook` starts on a known port and renders the "Tokens" page without errors.
 - [ ] The accessibility addon runs on every story and reports violations inline.
 - [ ] Toggling theme in the toolbar re-renders the current story under the selected theme.
@@ -107,6 +112,7 @@ Use Vite builder for Storybook to share config with the dev server. Pin Storyboo
 Implement the form input primitives as a coherent set sharing label, hint, error, and disabled-state styling. Each lives in `packages/ui/src/components/<name>/` with `<Name>.tsx`, `<Name>.stories.tsx`, `<Name>.test.tsx`, `index.ts`. Required props per primitive include `label`, `name`, `value`, `onChange`, `error?`, `hint?`, `required?`, `disabled?`. `Input` supports text, number, money (integer minor units), and rate (basis points) variants — money/rate variants accept and emit `bigint` and never touch floats. `Combobox` supports synchronous and async option loading and multi-select. `CheckboxGroup` and `RadioGroup` compose the singular versions. `Toggle` is purely visual on/off; the consumer owns persistence.
 
 **Acceptance Criteria:**
+
 - [ ] Each primitive renders with `label`, `hint`, and `error` slots; error styling applies token `--color-status-danger` to the border and error text.
 - [ ] Keyboard-only user can: focus each primitive via Tab, change its value with platform-standard keys (Space for checkbox/toggle, arrows for radio/select), and submit the form with Enter — verified by user-event tests.
 - [ ] `Input` with `variant="money"` accepts a string `"1500.50"` and emits a `bigint` of `150050n` (assuming GBP); typing a non-numeric character is rejected without raising.
@@ -129,6 +135,7 @@ Build on Radix Primitives where possible (`@radix-ui/react-select`, `@radix-ui/r
 Implement the action and feedback primitives. `Button` supports variants `primary`, `secondary`, `ghost`, `destructive`, sizes `sm`, `md`, `lg`, and states `default`, `hover`, `focus`, `active`, `disabled`, `loading` (with spinner). `Badge` supports `solid`, `subtle`, and `outline` styles plus a status enum (`success | warning | danger | info | neutral`) mapping to status tokens. `Chip` is removable (close button optional) and selectable (for filter chip patterns). `Avatar` shows initials when no image is provided and supports a status dot. `Toast` provides `success`, `error`, `warning`, `info` variants and auto-dismisses after a configurable duration. `Tooltip` is hover/focus-only and brief. `Popover` is click-triggered and supports rich interactive content.
 
 **Acceptance Criteria:**
+
 - [ ] `Button` `loading` state disables the button, shows a spinner, and prevents click events from firing — verified by a user-event test.
 - [ ] `Badge` with `status="success"` uses `var(--color-status-success)` for its accent — verified by computed-style assertion.
 - [ ] `Toast` auto-dismisses after the configured duration (default 5 s) and emits an `onDismiss` callback — verified with fake timers.
@@ -151,6 +158,7 @@ Build on Radix for `Tooltip` and `Popover`. Toast can use `sonner` styled with L
 Implement the structural/container primitives. `Card` is a padded surface with optional header, footer, and `variant="default"|"emphasis"|"muted"`. `Tabs` segments a view into panels with keyboard-first navigation. `Modal` is a focused overlay with focus trap, ESC-to-close, and a backdrop. `AlertDialog` is a Modal variant for destructive confirmations with a forced choice (no backdrop dismiss). `Drawer` slides in from a side (`left`|`right`|`bottom`) for detail and filter panels. `Skeleton` is a shimmer placeholder for loading states. `EmptyState` is the canonical "no data" view with title, description, illustration slot, and action slot.
 
 **Acceptance Criteria:**
+
 - [ ] `Modal` traps focus inside the dialog; Tab cycles through interactive elements without escaping.
 - [ ] `Modal` closes on Escape; `AlertDialog` does not close on backdrop click but does on Escape.
 - [ ] `Drawer` opens with a transition matching `--motion-duration-medium`; reduced-motion users (via `prefers-reduced-motion: reduce`) get an instant transition.
@@ -173,6 +181,7 @@ Use Radix `Dialog` for Modal and AlertDialog (Radix exposes both as variants). U
 Implement the data table and navigation primitives. `Table` is the platform's primary interface element: typed `columns: Column<Row>[]`, sortable header (controlled or uncontrolled), filterable column headers (text/select/range filters), cursor-based pagination integration, row selection (single and multi), empty-state slot, loading-state skeleton rows, sticky header, responsive horizontal scroll. `Pagination` supports cursor-based "load more" and prev/next; never offset-based for production tables. `Breadcrumb` shows page hierarchy with separator icons, ellipsis truncation when the trail exceeds 4 levels.
 
 **Acceptance Criteria:**
+
 - [ ] `Table` renders 1 000 rows in < 100 ms (virtualised internally if needed) — measured by a Storybook performance story.
 - [ ] Clicking a sortable column header emits `onSortChange({ column, direction })`; keyboard Enter on the header does the same.
 - [ ] `Table` with `loading: true` and zero rows renders 8 skeleton rows matching column widths.
@@ -195,6 +204,7 @@ Use TanStack Table for headless logic. Pagination is cursor-based only — offse
 Wire `@axe-core/react` into every component's test file via a shared `expectNoAxeViolations(container)` helper in `packages/ui/test/a11y.ts`. Add a CI step running `pnpm test:a11y` that executes all Storybook stories headlessly (via `@storybook/test-runner` with the a11y addon) and fails on any violation. Document the accessibility checklist (focus order, ARIA roles, colour contrast, status-not-colour-only) in `packages/ui/README.md` and link to `frontend-accessibility` skill.
 
 **Acceptance Criteria:**
+
 - [ ] Every primitive's test file calls `expectNoAxeViolations` on its rendered output and passes.
 - [ ] Introducing a missing `aria-label` on an icon-only button fails the corresponding axe assertion with a clear message.
 - [ ] `pnpm test:a11y` runs Storybook stories headlessly and reports zero violations across all primitives.

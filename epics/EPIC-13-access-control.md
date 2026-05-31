@@ -5,6 +5,7 @@
 **Depends on:** EPIC-06, EPIC-07, EPIC-12.
 
 **Deliverables:**
+
 - `evaluateAccess` pure function returning `AccessDecision`.
 - `projectTeaser` pure function with provable PII stripping.
 - API access enforcement on loan-case and match-result endpoints.
@@ -23,6 +24,7 @@
 Implement `packages/domain/src/access/evaluate.ts` exporting `evaluateAccess({ lenderUser, lenderOrg, loanCase, matchResult, commercialRoute }): AccessDecision`. Returns `{ outcome: 'full' | 'teaser' | 'denied', reasonCode, route: 'subscription' | 'external' | 'none', decidedAt }`. Rules: paid tier subscription with route `subscription` → `full`. Free tier → `teaser` (via `teaser_via_free_tier`). External lenders with active commercial route → `full`; without route → `teaser` (via `teaser_via_external_route`). Suspended org → `denied`. Withdrawn or deleted loan case → `denied`. Match result not present (lender was not in match run candidates) → `denied`.
 
 **Acceptance Criteria:**
+
 - [ ] `evaluateAccess` with a Tier 1 lender and verified org returns `outcome: 'full', route: 'subscription'`.
 - [ ] `evaluateAccess` with a free tier lender returns `outcome: 'teaser', reasonCode: 'teaser_via_free_tier'`.
 - [ ] `evaluateAccess` with a suspended org returns `outcome: 'denied', reasonCode: 'denied_org_suspended'` regardless of tier.
@@ -45,6 +47,7 @@ This function is the most-audited piece of code in the platform. Keep it tiny, r
 Implement `packages/domain/src/access/project-teaser.ts` exporting `projectTeaser(loanCase): LoanTeaser`. Strips every field listed in `LoanCaseSchema.sensitiveFields` and produces banded values: `sizeBand` (`<500k | 500k-1m | 1m-5m | 5m+`), `regionBand` (ISO region code only — country, not city), `sectorBand` (industry sector only). Includes a runtime assertion that the output passes `LoanTeaserSchema.parse` and does not contain any key from `sensitiveFields`.
 
 **Acceptance Criteria:**
+
 - [ ] `projectTeaser(fullCase)` returns an object that `LoanTeaserSchema.parse` accepts.
 - [ ] `projectTeaser(fullCase)` output contains zero keys from `LoanCaseSchema.sensitiveFields` — runtime assertion + property test over 1 000 random cases.
 - [ ] A loan amount of 600 000 returns `sizeBand: '500k-1m'`.
@@ -67,6 +70,7 @@ The runtime assertion is not a test — it runs on every call so any future sche
 Modify `GET /v1/loan-cases/:id` (EPIC-07-T01) and add `GET /v1/match-results/:id` to route through `evaluateAccess` for any caller who is `lender_user` or `lender_admin`. On `outcome: 'full'`, return the full resource. On `outcome: 'teaser'`, return the projected teaser only. On `outcome: 'denied'`, return 403 with `error.code` matching the decision's `reasonCode`. Every call writes an `access.decision` audit event.
 
 **Acceptance Criteria:**
+
 - [ ] A Tier 1 lender calling `GET /v1/loan-cases/:id` for a case where they are a match candidate receives the full body.
 - [ ] A free-tier lender calling the same endpoint receives the teaser body — all sensitive fields absent.
 - [ ] A suspended lender receives 403 with the expected error code.
@@ -89,6 +93,7 @@ The 404-not-403 for non-candidate cases is consistent with EPIC-07. Access decis
 Implement `apps/web/src/portals/lender/case/:id` rendering the full case for authorised lenders. Sections: loan summary (amount, term, type, purpose), borrower (entity, country, credit flags), security (asset, valuation, LTV), exit, documents (list with download links — backed by signed URLs from EPIC-07-T03), broker details, risk flags surfaced by EPIC-15 analytics. Actions: accept (proceed to terms submission flow EPIC-18), decline (with reason), request info (opens message thread EPIC-17).
 
 **Acceptance Criteria:**
+
 - [ ] Screen loads full case data in < 1 s.
 - [ ] If the API returns 403 with `error.code = "denied_org_suspended"`, the screen shows an EmptyState with the reason and no case data.
 - [ ] Documents render as a list with download buttons; clicking download fetches a signed URL and triggers download without navigating away.
@@ -111,6 +116,7 @@ The screen does not call `evaluateAccess` itself — it trusts the API's respons
 Implement `apps/web/src/portals/lender/teaser/:id` rendering the projected teaser for free-tier or external lenders. Uses `<FreemiumTeaserCard>` (EPIC-16-T01) showing banded size/region/sector, an estimated lost-opportunity value, and an "Upgrade to see full case" CTA linking to the subscription flow. Explicitly shows no broker name, no borrower details, no document list.
 
 **Acceptance Criteria:**
+
 - [ ] Screen renders the teaser body returned from the API; no field shown is in `LoanCaseSchema.sensitiveFields`.
 - [ ] Banded values render as labels (e.g. "£500k–£1m") not raw numbers.
 - [ ] The "Upgrade" CTA is keyboard-reachable and routes to a placeholder upgrade screen (real subscription flow out of scope for this EPIC).
@@ -133,6 +139,7 @@ The teaser is intentionally minimal. Adding any data to it requires updating `Lo
 Author an integration test suite with one test per access outcome × per reason code. For each, set up the relevant fixture (suspended org, free tier, external lender with route, etc.), call the API, assert the response body and audit event. The suite also includes a Playwright E2E per outcome rendering the corresponding UI screen.
 
 **Acceptance Criteria:**
+
 - [ ] Every `reasonCode` value has at least one named test producing it.
 - [ ] Each test asserts both the HTTP response and the audit event row.
 - [ ] One Playwright E2E per outcome (`full`, `teaser`, `denied`) drives the lender portal and asserts the rendered DOM matches expectations.

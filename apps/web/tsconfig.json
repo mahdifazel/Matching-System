@@ -9,8 +9,5 @@
     "jsx": "react-jsx"
   },
   "include": ["src/**/*"],
-  "references": [
-    { "path": "../../packages/contracts" },
-    { "path": "../../packages/ui" }
-  ]
+  "references": [{ "path": "../../packages/contracts" }, { "path": "../../packages/ui" }]
 }

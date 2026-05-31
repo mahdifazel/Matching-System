@@ -5,6 +5,7 @@
 **Depends on:** EPIC-11.
 
 **Deliverables:**
+
 - `rankResults` pure function with deterministic tiebreak.
 - `RankingService` persisting final rank and final score.
 - `RunMatchUseCase` orchestrating eligibility → scoring → ranking.
@@ -21,6 +22,7 @@
 Implement `packages/domain/src/ranking/rank.ts` exporting `rankResults(scoredResults: MatchResultDraft[], finalWeights): RankedResult[]`. Each result has all four layer scores from EPIC-11. `finalWeights` declares the per-layer combination (`{ base: number, lenderQuality: number, brokerQuality: number, commercial: number }` summing to 1.0). Output: `RankedResult` with `finalScore`, `rank` (1-based integer), `scoreBreakdown` (component list from all layers), `explanationForBroker`, `explanationForLender`. Deterministic: stable order on score ties, broken by product id ascending.
 
 **Acceptance Criteria:**
+
 - [ ] `rankResults(N items, weights)` returns N items with ranks 1..N, no duplicates, no gaps.
 - [ ] Two results with identical `finalScore` are tiebroken by `productId` ascending — verified.
 - [ ] `finalScore === sum(layer.score * layerWeight)` for each result, within 1e-9.
@@ -42,6 +44,7 @@ The two explanations differ because broker and lender care about different aspec
 Implement `apps/api/src/modules/matching/application/ranking-service.ts` exposing `runForMatchRun(matchRunId): Promise<void>`. Reads scored rows from EPIC-11-T06, calls `rankResults`, persists `finalScore`, `rank`, `scoreBreakdown`, `explanationForBroker`, `explanationForLender` on each `match_results` row inside one transaction. Failures mark the run `failed` and roll back.
 
 **Acceptance Criteria:**
+
 - [ ] After `runForMatchRun`, every eligible `match_results` row has `finalScore`, `rank`, and both explanation strings populated.
 - [ ] Ranks are 1..N with no duplicates for the run — verified by a count + uniqueness assertion.
 - [ ] Rejected rows (eligibility failed) have `rank = null` and `finalScore = null`.
@@ -63,6 +66,7 @@ Implement `apps/api/src/modules/matching/application/ranking-service.ts` exposin
 Implement `apps/api/src/modules/matching/application/run-match-use-case.ts` exposing `execute(caseId, options): Promise<MatchRunSummary>`. Sequence: (a) create `match_runs` row with all version ids, (b) call `EligibilityService.runForLoanCase`, (c) call `ScoringService.runForMatchRun`, (d) call `RankingService.runForMatchRun`, (e) mark run `completed` and emit `match.run_completed` audit + analytics events. `options.algorithmVersionId` optional override (admin test mode); default reads the active version.
 
 **Acceptance Criteria:**
+
 - [ ] Calling `execute(caseId)` end-to-end produces one `match_runs` row with `status: completed` and N `match_results` rows.
 - [ ] The use case is the only public entry point — eligibility/scoring/ranking services are not exposed via HTTP endpoints individually.
 - [ ] Failure at any sub-step marks the run `failed`, audit event records the failing step, and no partial results survive.
@@ -84,6 +88,7 @@ The 5-minute dedupe window prevents accidental double-runs but allows deliberate
 Implement `apps/web/src/portals/broker/match-results/` displaying the ranked products for a case. Uses the `Table` primitive (EPIC-04-T08) with columns: rank, product name, lender, `<ScoreBar>` for final score, estimated rate range, speed indicator, explanation (truncated, expandable). A side toggle shows ineligible products with `<EligibilityRejectionChip>` per rejection. A compare drawer (`<Drawer>`) lets the broker pick up to 4 products to compare side by side. "Request terms" button per row writes back via API (EPIC-18).
 
 **Acceptance Criteria:**
+
 - [ ] Screen loads in < 1 s for a case with 200 products.
 - [ ] Scores rendered via `<ScoreBar>` come from the API `finalScore` field — verified by a test that mocks the API with a known value and asserts the rendered width.
 - [ ] No score arithmetic happens in the browser — verified by ESLint rule banning multiplication/division operators in this folder against score-typed values (custom rule).
@@ -106,6 +111,7 @@ Frontend NEVER recomputes scores. Always render what the API returned. This is a
 Author an integration test running the full pipeline against Testcontainers Postgres. Setup: seed two lenders with three products each (some active, one paused), one broker with one fully-specified loan case. Action: call `RunMatchUseCase.execute(caseId)`. Assertions: exactly one `match_runs` row with `completed`; 6 `match_results` rows with appropriate eligibility outcomes (paused product is rejected with `code = "PRODUCT_NOT_ACTIVE"`); ranks are 1..N for eligible rows, null for rejected; final scores are deterministic given the seeded fixtures.
 
 **Acceptance Criteria:**
+
 - [ ] Test passes against Testcontainers Postgres in under 10 s.
 - [ ] Test asserts every row in `match_results` has the expected eligibility outcome.
 - [ ] Test asserts deterministic final scores match a snapshot — re-running the test produces identical scores.

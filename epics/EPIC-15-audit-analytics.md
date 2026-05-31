@@ -5,6 +5,7 @@
 **Depends on:** EPIC-12, EPIC-13, EPIC-14.
 
 **Deliverables:**
+
 - `audit_events` and `analytics_events` tables with append-only enforcement.
 - `AuditRecorder` and `AnalyticsRecorder` services.
 - Admin Audit Viewer with match replay.
@@ -22,6 +23,7 @@
 Implement `apps/api/src/modules/audit/application/audit-recorder.ts` exposing `record(event: AuditEventInput): Promise<void>`. Validates via `AuditEventSchema` (EPIC-02-T07), enriches with `correlationId` from `AsyncLocalStorage`, writes to `audit_events`. Runs inside the calling transaction when one exists (so the audit is rolled back with the originating write); writes outside transactions if none is active. Replaces the temporary recorder stub from EPIC-05.
 
 **Acceptance Criteria:**
+
 - [ ] `record` rejects an input missing required fields with `ValidationError`.
 - [ ] When called inside `withinTransaction`, the audit row is rolled back if the outer transaction aborts — verified.
 - [ ] `correlationId` is read from ALS context and required — calling outside any request context throws unless an explicit `correlationId` override is passed.
@@ -43,6 +45,7 @@ The recorder is a thin wrapper but it is the policy point: append-only behaviour
 Implement `apps/api/src/modules/analytics/application/analytics-recorder.ts` exposing `record(event: AnalyticsEventInput): void` (fire-and-forget). Buffers events in memory up to a configurable batch size or duration (default 100 events / 5 s) then flushes to `analytics_events` in one INSERT. Failures during flush are logged and retried up to 3 times with backoff; permanent failures emit an alert metric (EPIC-21) and drop the batch (analytics is not transactional with business writes).
 
 **Acceptance Criteria:**
+
 - [ ] `record` returns synchronously without awaiting the DB write.
 - [ ] Flushing 100 events takes a single INSERT (multi-row) — verified by query logs.
 - [ ] On flush failure, retries occur with 1 s, 2 s, 4 s backoff; after 3 failures the batch is dropped and `analytics.flush_failed` metric increments by 1.
@@ -64,6 +67,7 @@ Analytics events are not money-critical, so dropping a batch under sustained fai
 Implement `apps/web/src/portals/admin/audit/`. List view: filter by subject type, subject id, actor id, event type, date range. Detail drawer per event showing structured payload with syntax highlighting. Match replay: for events of type `match.run_completed`, a "Replay" button loads the historical match run (algorithm/weight/rule versions stored on the row) and re-runs eligibility/scoring/ranking against the current code, then renders the historical vs current results side by side as a read-only comparison. Replay results are not persisted.
 
 **Acceptance Criteria:**
+
 - [ ] List loads with filters applied via URL query string; deep links restore filtered state.
 - [ ] Detail drawer renders the JSON payload with collapsible sections and a "copy as JSON" button.
 - [ ] Match replay button runs the same `RunMatchUseCase` logic in a dry-run mode and renders a comparison table; differences are highlighted.
@@ -86,6 +90,7 @@ Replay reuses `RunMatchUseCase` with an injected dry-run flag that swaps reposit
 Implement `apps/web/src/portals/admin/analytics/` showing platform-health charts via Recharts. Metrics: monthly match-run volume, conversion funnel (matched → shared → terms received → completed), response SLA (median time-to-terms by lender tier), lender product health (active vs paused, by tier), broker quality distribution, demand heatmap by region and sector, lost-opportunity value (sum of teaser cases that never upgraded). Time range filter: 7d / 30d / 90d / custom. This screen is the one place where dark mode (EPIC-04-T02) is enabled.
 
 **Acceptance Criteria:**
+
 - [ ] All charts render within 2 s for 90 days of data on a seeded fixture.
 - [ ] Time range filter updates all charts within 1 s.
 - [ ] Dark-mode toggle is present in the screen header and persists via a screen-level `<ThemeProvider theme="dark">`.
@@ -109,6 +114,7 @@ Recharts colour sequence is defined once in `packages/ui/src/charts/colors.ts` r
 Implement `GET /v1/audit/export?from=<date>&to=<date>&eventType=<type>` streaming gzip CSV. Access restricted to `platform_admin` and `auditor`. Stream is paginated cursor under the hood so 1 M+ rows are exportable without loading into memory. Response headers: `Content-Type: application/gzip`, `Content-Disposition: attachment; filename="audit-export-<from>-<to>.csv.gz"`.
 
 **Acceptance Criteria:**
+
 - [ ] Exporting 100 k rows completes in < 30 s on CI runner.
 - [ ] Memory usage during export stays under 200 MB regardless of row count.
 - [ ] CSV columns: `id, event_type, actor_id, actor_org_id, subject_type, subject_id, algorithm_version, reason_payload, correlation_id, created_at`.
@@ -130,6 +136,7 @@ Use Node streams (`stream.pipeline`) for the gzip + CSV chain. Do not buffer.
 Author tests asserting that every API write known to require an audit event produces exactly one such event with the expected `eventType` and `subjectId`. This is a parity matrix test: for each (endpoint, expected-event-type) pair, hit the endpoint, query the audit log, assert the event exists. Run on every PR. Run an equivalent matrix for analytics events.
 
 **Acceptance Criteria:**
+
 - [ ] The matrix covers every endpoint listed in EPIC-06–EPIC-14 that should produce an audit event — at least 30 endpoints.
 - [ ] Each row is a single test that calls the endpoint and asserts the audit event.
 - [ ] Missing or extra audit events fail the test with a clear message indicating which event type was expected.

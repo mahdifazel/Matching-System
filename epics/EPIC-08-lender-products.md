@@ -5,6 +5,7 @@
 **Depends on:** EPIC-04, EPIC-06.
 
 **Deliverables:**
+
 - `lender_products` CRUD endpoints with org scoping.
 - Versioned criteria: every edit appends a new `lender_product_criteria_versions` row.
 - Product status state machine + appetite toggle.
@@ -22,6 +23,7 @@
 Implement `apps/api/src/modules/lender-products/` exposing `GET /v1/lender-products` (scoped to caller's org unless admin), `GET /v1/lender-products/:id`, `POST /v1/lender-products` (creates in `draft` with an initial criteria version), `PATCH /v1/lender-products/:id` (non-criteria fields only — name, pricing summary, description), `POST /v1/lender-products/:id/criteria` (creates a new criteria version — see T02), `POST /v1/lender-products/:id/archive`. Validation via `LenderProductSchema` from contracts. Every write emits an `audit_event`.
 
 **Acceptance Criteria:**
+
 - [ ] `POST /v1/lender-products` requires `lenderOrgId` matching caller's org unless caller is `platform_admin`; mismatched orgId returns 403.
 - [ ] Creating a product also creates exactly one row in `lender_product_criteria_versions` with `effective_from = now()` and `effective_to = null`.
 - [ ] `GET /v1/lender-products/:id` returns the product with its currently-active criteria version embedded.
@@ -44,6 +46,7 @@ The "criteria" of a product is not stored on the product row — it lives in the
 Implement criteria versioning. `POST /v1/lender-products/:id/criteria` takes a full `ProductCriteria` body, validates it, and performs (in one transaction): (a) updates the prior active version's `effective_to = now()`, (b) inserts a new row with `effective_from = now()` and `effective_to = null`. Reading "the product as it was on a given date" is `SELECT * FROM lender_product_criteria_versions WHERE product_id = X AND effective_from <= D AND (effective_to IS NULL OR effective_to > D)`. The matching engines (EPIC-10+) always read criteria via this query using the match run's start time as `D`.
 
 **Acceptance Criteria:**
+
 - [ ] Posting a new criteria version creates exactly one new row and closes exactly one prior row — verified by row-count assertion inside a transaction.
 - [ ] Concurrent criteria writes on the same product (two requests in parallel) result in exactly one new active row — the other returns 409 `error.code = "CRITERIA_VERSION_CONFLICT"` (DB-level UNIQUE on `(product_id, effective_to IS NULL)` partial index).
 - [ ] Reading the product at a historical date returns the criteria that were active on that date — covered by integration test with multiple versions.
@@ -65,6 +68,7 @@ Use a partial unique index `CREATE UNIQUE INDEX ... ON lender_product_criteria_v
 Implement product status transitions: `draft → active`, `active → paused`, `paused → active`, `active → archived`, `paused → archived`. Implement `POST /v1/lender-products/:id/appetite` with body `{ on: boolean, reason?: string }`. Appetite is a separate boolean from status — a product can be `active` with `appetite: off` (still visible but not matching). Status and appetite are both consulted by the eligibility engine (EPIC-10). Each transition / toggle writes an audit event.
 
 **Acceptance Criteria:**
+
 - [ ] `transitionProductStatus("draft", "paused")` returns `INVALID_STATUS_TRANSITION`.
 - [ ] Setting appetite to `off` does not change status but is persisted and audited with the reason.
 - [ ] A product with `status: paused` AND `appetite: on` is treated by EPIC-10 as ineligible (verified by EPIC-10's integration test referencing this product).
@@ -87,6 +91,7 @@ Status and appetite serve different purposes. Status is a lifecycle marker; appe
 Implement `apps/web/src/portals/lender/products/` — list page and an editor screen. Editor uses React Hook Form + Zod with `LenderProductSchema` from contracts, showing every criteria field grouped: loan size band (money inputs), term band (number inputs), LTV cap (slider 0–100 with input), loan types (multi-select), regions (combobox multi-select), borrower types (checkbox group), exclusions (textarea or chip input). Inline validation warnings appear under each field. Saving creates a new criteria version via `POST /v1/lender-products/:id/criteria`. A status badge (`<LoanStatusBadge>` analogue) and an `<Toggle>` for appetite live in the header.
 
 **Acceptance Criteria:**
+
 - [ ] Editing the loan size min to a value greater than max shows an inline error and disables Save.
 - [ ] Saving a valid edit calls the API and on success refreshes the screen to the new version with a `Toast` confirming.
 - [ ] Toggling appetite from on to off prompts for a reason in a Modal; cancel discards.
@@ -109,6 +114,7 @@ The slider for LTV is the `Input` numeric variant + a native range slider styled
 Implement a Drawer (EPIC-04-T07) accessible from the editor header showing the full criteria-version history for the product. Each entry: version number, effective dates, author, summary diff against the prior version (fields that changed). Diff is computed client-side by comparing two `ProductCriteria` snapshots and showing a per-field before/after table.
 
 **Acceptance Criteria:**
+
 - [ ] Drawer opens with the latest version expanded and prior versions collapsed.
 - [ ] Expanding a prior version shows its diff against the version before it; the oldest version shows "Initial" with no diff.
 - [ ] Each entry shows the author's display name and email.
@@ -131,6 +137,7 @@ Diff is computed in a pure function `diffCriteria(a, b): CriteriaDiff` in `packa
 Author a Playwright E2E test driving the full lender happy path: sign in as `lender_admin`, create a new product, fill criteria, save (creates v1), edit a criterion, save (creates v2), open version history, see v1 → v2 diff, toggle appetite off with a reason, see the badge update, refresh, assert state persisted.
 
 **Acceptance Criteria:**
+
 - [ ] Test completes in under 90 s on CI.
 - [ ] Test passes 10 consecutive runs locally.
 - [ ] Asserts both criteria-version rows exist in DB via API call after each save.

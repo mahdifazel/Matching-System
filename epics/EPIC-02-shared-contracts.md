@@ -5,6 +5,7 @@
 **Depends on:** EPIC-01.
 
 **Deliverables:**
+
 - `LoanCaseSchema` Zod object covering loan details, borrower, security, exit strategy, documents, and consent record.
 - `LenderProductSchema` covering identity, criteria, pricing, versioned criteria pointer.
 - `LoanStatus`, `SubscriptionTier`, `OrganisationType` enums exported as both Zod enums and TypeScript unions.
@@ -24,6 +25,7 @@
 Define `LoanCaseSchema` in `packages/contracts/src/loan-case.ts`. The schema models a full loan case as it travels between ingestion, the matching engines, and the portals. It composes sub-schemas: `LoanDetailsSchema` (amount as `bigint` minor units, currency ISO 4217, term in months 1–360, purpose enum, loan type enum), `BorrowerSchema` (entity type, country of incorporation ISO 3166-1 alpha-2, credit history flags), `SecuritySchema` (asset type enum, valuation in minor units, LTV computed and verified ≤ 100 %), `ExitStrategySchema` (enum + free-text notes capped at 2 000 chars), `DocumentRefSchema` (id, type enum, presence boolean, uploaded_at), `ConsentRecordSchema` (timestamp, consent_text_version, ip, user_agent). Use Zod refinements to enforce cross-field invariants (e.g. amount > 0, valuation > 0, LTV math agrees with declared amount and valuation within 0.01 %). Money is always `z.bigint().nonnegative()` in minor units — no floats anywhere.
 
 **Acceptance Criteria:**
+
 - [ ] `LoanCaseSchema.parse(...)` accepts a valid fixture and produces an object where `details.amountMinorUnits` is typed `bigint`.
 - [ ] Parsing a case with `details.amountMinorUnits` as a JavaScript `number` is rejected.
 - [ ] Parsing a case where `security.valuationMinorUnits` is zero is rejected with a field-level error path `["security","valuationMinorUnits"]`.
@@ -46,6 +48,7 @@ Sensitive fields (borrower name, registration number) MUST be tagged via a paral
 Define `LenderProductSchema` in `packages/contracts/src/lender-product.ts`. Models a lender product as published. Composes `ProductIdentitySchema` (id, lender_org_id, name, sku), `ProductCriteriaSchema` (loan size band as min/max `bigint` minor units, term band in months, LTV cap as integer percent, loan types accepted, regions, borrower types accepted, exclusions array), `ProductPricingSchema` (rate range as integer basis points, fees as `bigint` minor units), `ProductCriteriaVersionRef` (criteria_version_id, effective_from, effective_to nullable). Refinements: min ≤ max for all bands, LTV cap 0–100, rate min ≤ rate max. Status enum: `draft`, `active`, `paused`, `archived`.
 
 **Acceptance Criteria:**
+
 - [ ] `LenderProductSchema.parse(...)` accepts a valid fixture and produces a typed `LenderProduct`.
 - [ ] A product whose `criteria.loanSizeMinMinorUnits > criteria.loanSizeMaxMinorUnits` is rejected with path on `loanSizeMinMinorUnits` and a clear message.
 - [ ] A product whose `criteria.ltvCapPercent` is 0 or >100 is rejected.
@@ -68,6 +71,7 @@ Criteria are versioned but the version table lives in the database (EPIC-03). Th
 Define and export enums used everywhere in the platform: `LoanStatus` (`draft | matching | shared | terms_received | completed | withdrawn`), `OrganisationType` (`broker | lender | platform`), `OrganisationStatus` (`pending | verified | suspended`), `OrganisationChannel` (`api | portal | csv | excel | public_form | connector`), `SubscriptionTier` (`free | tier_1 | tier_2 | tier_3 | external`), `ProductStatus` (`draft | active | paused | archived`), `CommissionStatus` (`pending | invoiced | paid | disputed | reversed`), `AccessOutcome` (`full | teaser | denied`). Each enum is exported as a Zod enum and a TypeScript union type. Each transition between states (where applicable) is declared as a constant `LOAN_STATUS_TRANSITIONS` map used by the loan-case state machine.
 
 **Acceptance Criteria:**
+
 - [ ] `LoanStatus.parse("draft")` succeeds; `LoanStatus.parse("Draft")` is rejected.
 - [ ] `type LoanStatus = z.infer<typeof LoanStatusSchema>` is a union of the six string literals.
 - [ ] `LOAN_STATUS_TRANSITIONS["draft"]` returns the array `["matching", "withdrawn"]` (or equivalent declarative form) and excludes other states.
@@ -89,6 +93,7 @@ Use `z.enum([...])` for compile-time exhaustiveness. Avoid TypeScript `enum` key
 Define `packages/contracts/src/commission-rates.ts` exporting `PAID_RATE_BPS = 15` and `EXTERNAL_RATE_BPS = 25` as `const` integers, plus `rateForTier(tier: SubscriptionTier): number` mapping the tiered subscriptions to their basis-points rate. `free` and unknown tiers throw a typed `IneligibleTierError`. Export a `RATE_VERSION` integer constant that bumps when the commission rate changes — every commission row in EPIC-14 records this version.
 
 **Acceptance Criteria:**
+
 - [ ] `rateForTier("tier_1")`, `rateForTier("tier_2")`, `rateForTier("tier_3")` each return `15`.
 - [ ] `rateForTier("external")` returns `25`.
 - [ ] `rateForTier("free")` throws `IneligibleTierError` with the tier name in the message.
@@ -110,6 +115,7 @@ Basis points are integers. No floats anywhere. Commission calculation lives in E
 Define `MatchResultSchema` in `packages/contracts/src/matching.ts`. Models a single product-vs-case outcome after the eligibility, scoring, and ranking pipeline. Fields: `productId`, `caseId`, `eligibilityPass: boolean`, `rejectionReasons: EligibilityRejection[]` (each `{ code, dimension, expected, actual, message }` with code from a string-literal enum), `scoreComponents: ScoreComponent[]` (each `{ layer: 'base'|'lenderQuality'|'brokerQuality'|'commercial', dimension, raw: number, weight: number, weighted: number, explanation }`), `finalScore: number` (0–1 inclusive), `rank: number` (1-based integer), `explanationForBroker: string`, `explanationForLender: string`, `algorithmVersionId`, `scoringWeightVersionId`, `eligibilityRuleVersionId`, `producedAt`.
 
 **Acceptance Criteria:**
+
 - [ ] A valid `MatchResult` parses and yields typed access to every field.
 - [ ] `finalScore` outside [0, 1] is rejected with a precise path.
 - [ ] `rank < 1` or non-integer rank is rejected.
@@ -132,6 +138,7 @@ The schema is the public contract. The actual eligibility codes, score dimension
 Define `CommissionLedgerEntrySchema` in `packages/contracts/src/commission-ledger.ts`. Models a single immutable row in the commission ledger. Fields: `id`, `loanCaseId`, `lenderOrgId`, `subscriptionTier`, `grossLoanMinorUnits: bigint`, `rateBps: number` (integer, value taken from EPIC-02-T04 constants), `rateVersion: number`, `commissionMinorUnits: bigint` (integer minor units), `status: CommissionStatus`, `completionEvidenceId: string`, `algorithmVersionId: string`, `commissionEventId: string`, `createdAt: string` (ISO-8601 UTC). Refinement: `commissionMinorUnits === floor(grossLoanMinorUnits * BigInt(rateBps) / 10_000n)`.
 
 **Acceptance Criteria:**
+
 - [ ] A row whose `commissionMinorUnits` disagrees with the formula is rejected with path on `commissionMinorUnits`.
 - [ ] `grossLoanMinorUnits` or `commissionMinorUnits` provided as JavaScript `number` is rejected.
 - [ ] `rateBps` outside the set `{15, 25}` is rejected (refinement consulting EPIC-02-T04 constants).
@@ -154,6 +161,7 @@ The ledger is append-only by DB constraint (EPIC-03) and by domain rule (EPIC-14
 Define `AuditEventSchema` and `AnalyticsEventSchema` in `packages/contracts/src/events.ts`. `AuditEvent`: `id`, `eventType` (string enum: `auth.login`, `auth.permission_denied`, `org.verified`, `role.granted`, `role.revoked`, `loan.status_changed`, `product.criteria_updated`, `match.run_completed`, `access.decision`, `commission.recorded`, `commission.reversed`), `actorId`, `actorOrgId`, `subjectType`, `subjectId`, `algorithmVersionId` (optional), `reasonPayload: Record<string, unknown>` (validated by a discriminated union keyed on `eventType`), `correlationId`, `createdAt`. `AnalyticsEvent`: `id`, `eventType` (`match_run_completed`, `lender_response_recorded`, `terms_issued`, `terms_accepted`, `loan_completed`, `product_paused`, `product_resumed`, `demand_received`, `lost_opportunity`), `payload: discriminated union by eventType`, `producedAt`.
 
 **Acceptance Criteria:**
+
 - [ ] An `AuditEvent` with `eventType: "commission.recorded"` requires `reasonPayload.ledgerEntryId` and rejects if missing.
 - [ ] An `AnalyticsEvent` with `eventType: "loan_completed"` requires `payload.loanCaseId` and `payload.completedAt`.
 - [ ] An audit event with an unknown `eventType` is rejected.
@@ -175,6 +183,7 @@ Use `z.discriminatedUnion("eventType", [...])` for `reasonPayload` and `payload`
 Define `AccessDecisionSchema` and `LoanTeaserSchema` in `packages/contracts/src/access.ts`. `AccessDecision`: `subjectType: "loan_case"|"match_result"`, `subjectId`, `lenderUserId`, `lenderOrgId`, `outcome: AccessOutcome`, `reasonCode` (string enum: `full_access_via_subscription`, `teaser_via_free_tier`, `teaser_via_external_route`, `denied_no_route`, `denied_org_suspended`, `denied_case_withdrawn`), `route: "subscription"|"external"|"none"`, `decidedAt`. `LoanTeaser`: a strict subset of `LoanCase` with PII removed and identifiers replaced by banded values (loan size band as `'<500k'|'500k-1m'|'1m-5m'|'5m+'`, region band as ISO region code only, sector band). The schema includes a `superRefine` that fails if any field name from `LoanCaseSchema.sensitiveFields` (EPIC-02-T01) appears in the teaser object.
 
 **Acceptance Criteria:**
+
 - [ ] An `AccessDecision` with `outcome: "denied"` and `reasonCode: "full_access_via_subscription"` is rejected by a cross-field refinement.
 - [ ] An `AccessDecision` with `outcome: "teaser"` and `route: "none"` is rejected.
 - [ ] `LoanTeaser.parse` rejects an input containing any key listed in `LoanCaseSchema.sensitiveFields`.
@@ -196,6 +205,7 @@ The `sensitiveFields` array is the single source of truth for what is "sensitive
 Author `packages/contracts/src/index.ts` re-exporting every schema, every inferred type, and every enum/constants module. Add a `packages/contracts/README.md` documenting: the purpose of the package, the rule that schemas may only change in backwards-compatible ways within a major version, the process for breaking changes (major bump + migration note in `EPICS.md` + announcement in PR description), and a table mapping each schema to the EPICs that own its behaviour. Confirm tree-shakability by ensuring `index.ts` re-exports specific named symbols, not `export *`.
 
 **Acceptance Criteria:**
+
 - [ ] `import { LoanCaseSchema, type LoanCase, LoanStatus, PAID_RATE_BPS } from "@ledgerarc/contracts"` resolves and type-checks in `apps/api` and `apps/web`.
 - [ ] Bundling `apps/web` with only `LoanStatus` imported does not pull in `CommissionLedgerEntrySchema` (verified by inspecting the production bundle for the absence of that symbol's identifier).
 - [ ] `packages/contracts/README.md` contains a section "Change protocol" describing the breaking-change rule verbatim from CLAUDE.md Section 5.
