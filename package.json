@@ -5,5 +5,11 @@
   "engines": {
     "node": "^22.11.0"
   },
-  "scripts": {}
+  "scripts": {
+    "typecheck": "tsc --build",
+    "typecheck:clean": "tsc --build --clean"
+  },
+  "devDependencies": {
+    "typescript": "5.7.2"
+  }
 }
