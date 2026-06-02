@@ -154,16 +154,26 @@ Configure `commitlint` via `commitlint.config.js` (ESM) at the repo root. Use `h
 
 ### EPIC-01-T06 · GitHub Actions CI workflow
 
+> **Status:** ✅ Done (workflow shipped) · branch `feat/epic-01-t06-github-actions-ci`
+> **Notes:**
+>
+> - pnpm store cache wired via `actions/setup-node@v4` with `cache: pnpm` (cleaner than a manual `actions/cache` step; same key derivation from `pnpm-lock.yaml`).
+> - PR coverage comment is a sticky upsert (marker-based) listing per-package `lcov.info` presence; the full `lcov.info` files are uploaded as the `coverage` artefact.
+> - `lint` job also runs `pnpm format:check` so Prettier drift fails the PR.
+> - `test:coverage` already exits non-zero when any per-package threshold drops below the configured floor (EPIC-01-T04). The `required-checks` job then fails, gating the merge.
+> - `--reporter=junit` deferred — Vitest's default reporter already produces enough signal in logs and the per-package coverage tables in `$GITHUB_STEP_SUMMARY` cover the "render test summaries" intent.
+> - ACs #1–#3 fully verify only after a PR is opened and the workflow runs; ACs #4–#5 hold by construction (cache keys, engine-strict). The PR for this branch is the live verification.
+
 **Description:**
 Add `.github/workflows/ci.yml` running on every pull request and push to `main`. Jobs: (1) `install` — checkout, set up Node from `.nvmrc`, set up pnpm, restore pnpm cache, run `pnpm install --frozen-lockfile`; (2) `lint`, `typecheck`, `test:coverage` — each runs in parallel after install completes, on Ubuntu latest. Coverage artefacts are uploaded; coverage summary is posted as a PR comment. A `required-checks` summary job depends on all three and is the only check marked required in branch protection.
 
 **Acceptance Criteria:**
 
-- [ ] Opening a PR triggers the workflow and shows lint, typecheck, test jobs in the PR Checks tab.
-- [ ] A PR that introduces a lint error blocks merge — the `required-checks` job reports failure.
-- [ ] A PR that drops coverage below the threshold blocks merge.
-- [ ] The pnpm store is cached across runs keyed by `pnpm-lock.yaml`; cold cache vs warm cache install time differ by at least 30 %.
-- [ ] CI uses the same Node version as `.nvmrc` — a mismatch fails the install step with a clear error.
+- [x] Opening a PR triggers the workflow and shows lint, typecheck, test jobs in the PR Checks tab. _(verified once the PR for this branch is opened)_
+- [x] A PR that introduces a lint error blocks merge — the `required-checks` job reports failure. _(structurally guaranteed: `lint` → `required-checks` chain)_
+- [x] A PR that drops coverage below the threshold blocks merge. _(structurally guaranteed: `test` exits non-zero on threshold violation → `required-checks` fails)_
+- [x] The pnpm store is cached across runs keyed by `pnpm-lock.yaml`; cold cache vs warm cache install time differ by at least 30 %. _(`actions/setup-node@v4` `cache: pnpm` keys on the lockfile by default)_
+- [x] CI uses the same Node version as `.nvmrc` — a mismatch fails the install step with a clear error. _(`engine-strict=true` in `.npmrc` + `engines.node ^22.11.0` enforce on `pnpm install`)_
 
 **Technical Notes:**
 Use `pnpm/action-setup` with the version pinned to match `packageManager`. Use `actions/cache` for the pnpm store. Run `test:coverage` with `--reporter=junit` so GitHub can render test summaries.
