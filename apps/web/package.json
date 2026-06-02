@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@ledgerarc/contracts": "workspace:*",
-    "@ledgerarc/ui": "workspace:*"
+    "@ledgerarc/ui": "workspace:*",
+    "lucide-react": "^0.469.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

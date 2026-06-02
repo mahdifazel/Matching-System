@@ -2,7 +2,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { PlaceholderApp } from "./index.js";
+import "./spike-styles.css";
+import { SpikeTour } from "./spike-tour.js";
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {
@@ -11,6 +12,6 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    <PlaceholderApp />
+    <SpikeTour />
   </StrictMode>,
 );
