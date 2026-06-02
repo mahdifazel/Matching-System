@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# Source nvm so the hook uses the project's pinned Node version even when
+# spawned by a git client whose env did not auto-source it.
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.nvm/nvm.sh" >/dev/null
+  nvm use --silent >/dev/null 2>&1 || true
+fi
+
+corepack pnpm exec lint-staged

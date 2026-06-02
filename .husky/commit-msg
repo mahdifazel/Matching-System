@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.nvm/nvm.sh" >/dev/null
+  nvm use --silent >/dev/null 2>&1 || true
+fi
+
+corepack pnpm exec commitlint --edit "$1"
