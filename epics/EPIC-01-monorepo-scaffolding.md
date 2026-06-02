@@ -219,14 +219,17 @@ Add one trivial smoke test per package that exercises an internal import and ass
 
 **Acceptance Criteria:**
 
-- [ ] Each package contains at least one passing smoke test file under `test/` or `src/__tests__/`.
-- [ ] `apps/api` smoke test imports a type from `@ledgerarc/contracts` and asserts the workspace import resolves (compile-time check via `tsc --noEmit` on the test file).
-- [ ] `apps/web` smoke test imports a component from `@ledgerarc/ui` and renders it.
-- [ ] All smoke tests run in `pnpm test` and complete in under 5 seconds total.
-- [ ] Deleting any package's smoke test causes `pnpm test:coverage` to fail because the per-package coverage threshold drops to 0 %.
+- [x] Each package contains at least one passing smoke test file under `src/`. _(co-located with sources rather than `test/` or `src/__tests__/` — adopted in T04, kept consistent.)_
+- [x] `apps/api` smoke test imports a type from `@ledgerarc/contracts` (`PlaceholderContractName`) and asserts the workspace import resolves; removing the export would surface as a `tsc --build` error.
+- [x] `apps/web` smoke test imports the `PlaceholderUI` component from `@ledgerarc/ui` and renders it via `@testing-library/react`.
+- [x] All smoke tests run in `pnpm test` and complete in 1.80 s real (well under 5 s).
+- [x] Deleting any package's smoke test makes `pnpm test:coverage` fail with `ERROR: Coverage for lines (0%) does not meet global threshold (85%)` and `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL` exit 1.
 
 **Technical Notes:**
 The components and functions referenced in smoke tests are placeholders only — they will be deleted or replaced as the real implementations land. Mark them with `// SMOKE` so they are easy to find and remove later.
+
+**Status:** ✅ Done · branch `feat/epic-01-t08-smoke-tests`.
+**Notes:** This task also installs the foundational React 19 + RTL stack that EPIC-04 will consume — the design system and frontend feature EPICs no longer have to bootstrap React themselves.
 
 **Dependencies:** EPIC-01-T04.
 

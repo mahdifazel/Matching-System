@@ -16,13 +16,13 @@ EPICs are ordered by dependency. An EPIC cannot start until every EPIC it depend
 
 ## Progress
 
-| EPIC                                                         | Status         | Tasks done | Notes                                                                                                                                                                  |
-| ------------------------------------------------------------ | -------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EPIC-01 Monorepo Scaffolding & Tooling                       | 🚧 In progress | 7 / 8      | T01–T07 shipped (workspace · tsconfig · ESLint+Prettier · Vitest+coverage · husky+commitlint · GitHub Actions CI · repo metadata). T08 (smoke tests) is the last task. |
-| EPIC-02 Shared Canonical Contracts                           | ⏳ Not started | 0 / 9      | Blocked on EPIC-01-T08                                                                                                                                                 |
-| EPIC-03 Backend Architecture, Database, and Composition Root | ⏳ Not started | 0 / 9      |                                                                                                                                                                        |
-| EPIC-04 Frontend Design Tokens & Primitive Components        | ⏳ Not started | 0 / 9      | Owns Tailwind v4 install + the two prettier/eslint tailwind plugins deferred by T03                                                                                    |
-| EPIC-05 → EPIC-21                                            | ⏳ Not started | 0          | See individual EPIC files in `epics/`                                                                                                                                  |
+| EPIC                                                         | Status         | Tasks done | Notes                                                                               |
+| ------------------------------------------------------------ | -------------- | ---------- | ----------------------------------------------------------------------------------- |
+| EPIC-01 Monorepo Scaffolding & Tooling                       | ✅ Complete    | 8 / 8      | All eight tasks shipped. React 19 + RTL also installed in T08 to feed EPIC-04.      |
+| EPIC-02 Shared Canonical Contracts                           | 🟢 Ready       | 0 / 9      | EPIC-01 complete — ready to start.                                                  |
+| EPIC-03 Backend Architecture, Database, and Composition Root | ⏳ Not started | 0 / 9      |                                                                                     |
+| EPIC-04 Frontend Design Tokens & Primitive Components        | ⏳ Not started | 0 / 9      | Owns Tailwind v4 install + the two prettier/eslint tailwind plugins deferred by T03 |
+| EPIC-05 → EPIC-21                                            | ⏳ Not started | 0          | See individual EPIC files in `epics/`                                               |
 
 Updated: 2026-06-02.
 
