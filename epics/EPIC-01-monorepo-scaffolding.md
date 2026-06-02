@@ -186,16 +186,22 @@ Use `pnpm/action-setup` with the version pinned to match `packageManager`. Use `
 
 ### EPIC-01-T07 · Repo metadata: .gitignore, .editorconfig, .nvmrc, README
 
+> **Status:** ✅ Done · branch `feat/epic-01-t07-repo-metadata`
+> **Notes:**
+>
+> - `.nvmrc` already shipped in EPIC-01-T01; T07 only expanded `.gitignore`, added `.editorconfig`, `.vscode/extensions.json`, and `README.md`.
+> - Bootstrap command is `pnpm install` alone (the spec hinted at `pnpm install && pnpm dev`, but `pnpm dev` doesn't exist yet — dev scripts arrive with EPIC-03 / EPIC-04 when the API and Vite dev server land).
+
 **Description:**
-Add a `.gitignore` covering Node, pnpm, IDE, OS, and build artefacts (`node_modules`, `dist`, `.turbo`, `.next`, `coverage`, `.env*` except `.env.example`, `*.log`, `.DS_Store`, `.idea`, `.vscode/*` except shared settings). Add `.editorconfig` setting LF line endings, UTF-8 encoding, 2-space indent, trim trailing whitespace, final newline. Add `.nvmrc` pinning Node LTS. Add a root `README.md` with: project name, one-paragraph description, prerequisites, single-command bootstrap (`pnpm install && pnpm dev`), how to run tests, how to run lint, link to `CLAUDE.md`, link to `EPICS.md`, link to `epics/` folder.
+Add a `.gitignore` covering Node, pnpm, IDE, OS, and build artefacts (`node_modules`, `dist`, `.turbo`, `.next`, `coverage`, `.env*` except `.env.example`, `*.log`, `.DS_Store`, `.idea`, `.vscode/*` except shared settings). Add `.editorconfig` setting LF line endings, UTF-8 encoding, 2-space indent, trim trailing whitespace, final newline. Add `.nvmrc` pinning Node LTS. Add a root `README.md` with: project name, one-paragraph description, prerequisites, single-command bootstrap (`pnpm install`), how to run tests, how to run lint, link to `CLAUDE.md`, link to `EPICS.md`, link to `epics/` folder.
 
 **Acceptance Criteria:**
 
-- [ ] `.gitignore` prevents `node_modules`, `dist`, `.env`, `coverage`, and `.DS_Store` from being tracked; verified by `git status` showing them as ignored after a fresh build.
-- [ ] `.gitignore` permits `.env.example` to be tracked.
-- [ ] `nvm use` in the repo root selects the version declared in `.nvmrc` without error.
-- [ ] `README.md` first heading is the project name; second section is "Getting started" containing the single bootstrap command.
-- [ ] `README.md` links to `CLAUDE.md`, `EPICS.md`, and `epics/`; every link resolves on GitHub when the repo is pushed.
+- [x] `.gitignore` prevents `node_modules`, `dist`, `.env`, `coverage`, and `.DS_Store` from being tracked; verified by `git check-ignore -v` for each path.
+- [x] `.gitignore` permits `.env.example` to be tracked (verified via `git check-ignore` exit code).
+- [x] `nvm use` in the repo root selects the version declared in `.nvmrc` (`v22.22.3`) without error.
+- [x] `README.md` first heading is the project name; second section is "Getting started" containing the single bootstrap command.
+- [x] `README.md` links to `CLAUDE.md`, `EPICS.md`, and `epics/` (plus `.claude/skills/`, `.github/workflows/`, `.husky/`); every link resolves to an existing path in the repo.
 
 **Technical Notes:**
 Keep `.vscode/` mostly ignored but explicitly check in `.vscode/extensions.json` recommending the project's preferred extensions (ESLint, Prettier, TypeScript Nightly optional).
