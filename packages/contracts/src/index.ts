@@ -1,2 +1,6 @@
-// SMOKE: placeholder export, replaced in EPIC-01-T08.
-export const PLACEHOLDER_CONTRACTS = "contracts" as const;
+// SMOKE: placeholder export, replaced as real contracts land in EPIC-02.
+export type PlaceholderContractName = "contracts";
+
+export function placeholderContracts(): PlaceholderContractName {
+  return "contracts";
+}

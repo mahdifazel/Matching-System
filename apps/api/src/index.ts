@@ -1,5 +1,11 @@
-// SMOKE: placeholder export, replaced in EPIC-01-T08.
-import { PLACEHOLDER_CONTRACTS } from "@ledgerarc/contracts";
-import { PLACEHOLDER_DOMAIN } from "@ledgerarc/domain";
+// SMOKE: placeholder export, replaced as real API code lands in EPIC-03+.
+import { placeholderContracts, type PlaceholderContractName } from "@ledgerarc/contracts";
+import { placeholderDomain } from "@ledgerarc/domain";
 
-export const PLACEHOLDER_API = `${PLACEHOLDER_CONTRACTS}-${PLACEHOLDER_DOMAIN}-api` as const;
+// AC #2: a type import from @ledgerarc/contracts that produces a compile
+// error if the workspace declaration ever stops resolving.
+const contractName: PlaceholderContractName = placeholderContracts();
+
+export function placeholderApi(): string {
+  return `${contractName}-${placeholderDomain()}-api`;
+}

@@ -1,10 +1,11 @@
-// SMOKE: placeholder test, replaced in EPIC-01-T08.
+// SMOKE: build-graph proof. Real schema tests land in EPIC-02.
 import { describe, expect, it } from "vitest";
 
-import { PLACEHOLDER_CONTRACTS } from "./index.js";
+import { placeholderContracts, type PlaceholderContractName } from "./index.js";
 
 describe("@ledgerarc/contracts smoke", () => {
-  it("exports the placeholder string", () => {
-    expect(PLACEHOLDER_CONTRACTS).toBe("contracts");
+  it("placeholderContracts returns the typed contract name", () => {
+    const name: PlaceholderContractName = placeholderContracts();
+    expect(name).toBe("contracts");
   });
 });

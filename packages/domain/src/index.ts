@@ -1,4 +1,6 @@
-// SMOKE: placeholder export, replaced in EPIC-01-T08.
-import { PLACEHOLDER_CONTRACTS } from "@ledgerarc/contracts";
+// SMOKE: placeholder export, replaced as real domain logic lands in EPIC-10+.
+import { placeholderContracts } from "@ledgerarc/contracts";
 
-export const PLACEHOLDER_DOMAIN = `${PLACEHOLDER_CONTRACTS}-domain` as const;
+export function placeholderDomain(): string {
+  return `${placeholderContracts()}-domain`;
+}
