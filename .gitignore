@@ -1,10 +1,47 @@
+# OS
 .DS_Store
+Thumbs.db
+
+# Node / pnpm
 node_modules/
+.pnpm-store/
+.npm/
+*.tgz
+.yarn/
+
+# Build output
 dist/
+build/
+.turbo/
+.next/
+.vite/
+*.tsbuildinfo
+
+# Test + coverage
 coverage/
-.env
-.env.local
+.nyc_output/
+test-results/
+playwright-report/
+
+# Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Env (commit only the example)
+.env
+.env.*
+!.env.example
+
+# Editors / IDEs
 .idea/
 .vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+
+# Local caches
+.cache/
+.eslintcache
