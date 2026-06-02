@@ -125,19 +125,26 @@ Use Vitest's `projects` feature so a single Vitest invocation can orchestrate al
 
 ### EPIC-01-T05 · Husky and lint-staged pre-commit hooks
 
+> **Status:** ✅ Done · branch `feat/epic-01-t05-husky-lint-staged` · commit `4377c5f`
+> **Notes:**
+>
+> - Hook scripts source `~/.nvm/nvm.sh` when present so non-shell-init git clients (IDE GUIs) still pick up the project's pinned Node 22.
+> - `pnpm test --changed` from the spec replaced with `vitest related --run` — the native equivalent that integrates with lint-staged's staged-file list.
+> - Commitlint config lives in `commitlint.config.js` (ESM `export default`) rather than `.cjs` since the root package is `type: "module"`.
+
 **Description:**
-Install `husky` and `lint-staged`. The pre-commit hook runs `lint-staged`, which: (a) runs `eslint --fix --max-warnings 0` on staged `*.ts`/`*.tsx` files, (b) runs `prettier --write` on staged `*.{ts,tsx,md,json,yaml,yml}` files, (c) runs `pnpm vitest related --run` on staged files in test-aware packages. The commit-msg hook validates the message against the format in `CLAUDE.md` Section 4 using `commitlint` with `@commitlint/config-conventional` plus a custom rule restricting `type` to the nine allowed values.
+Install `husky` and `lint-staged`. The pre-commit hook runs `lint-staged`, which: (a) runs `eslint --fix --max-warnings 0` on staged `*.ts`/`*.tsx` files, (b) runs `prettier --write` on staged `*.{ts,tsx,md,json,yaml,yml,mjs,cjs,js}` files, (c) runs `vitest related --run` on staged TypeScript files. The commit-msg hook validates the message against the format in `CLAUDE.md` Section 4 using `commitlint` with `@commitlint/config-conventional` plus a custom rule restricting `type` to the nine allowed values.
 
 **Acceptance Criteria:**
 
-- [ ] Attempting `git commit -m "broke this rule"` fails because the message does not match the `<type>(<scope>): <summary>` format.
-- [ ] Attempting `git commit -m "wip(api): random thing"` fails because `wip` is not in the allowed type list.
-- [ ] Committing a `.ts` file with an unused import auto-fixes it via lint-staged; if the fix would still leave a lint error, the commit is rejected.
-- [ ] Committing a `.ts` file that breaks a related test causes the commit to fail with the test output shown.
-- [ ] The pre-commit hook completes in under 10 seconds on a typical 5-file staged change set.
+- [x] Attempting `git commit -m "broke this rule"` fails because the message does not match the `<type>(<scope>): <summary>` format.
+- [x] Attempting `git commit -m "wip(api): random thing"` fails because `wip` is not in the allowed type list.
+- [x] Committing a `.ts` file with an unused import auto-fixes it via lint-staged; if the fix would still leave a lint error, the commit is rejected.
+- [x] Committing a `.ts` file that breaks a related test causes the commit to fail with the test output shown.
+- [x] The pre-commit hook completes in under 10 seconds on a typical 5-file staged change set (~4 s measured).
 
 **Technical Notes:**
-Configure `commitlint` via `commitlint.config.cjs` at the repo root. Use `husky install` from a post-install lifecycle script so contributors get hooks automatically after `pnpm install`.
+Configure `commitlint` via `commitlint.config.js` (ESM) at the repo root. Use `husky` from a `prepare` script so contributors get hooks automatically after `pnpm install`.
 
 **Dependencies:** EPIC-01-T03, EPIC-01-T04.
 
